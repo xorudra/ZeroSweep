@@ -11125,7 +11125,7 @@ model BillingInvoiceReference {
   externalInvoiceId String
   status            String
   currency          String?
-  amountCents       Int?
+  amountCents       Float? // whole minor units; Float is exact to 2^53, Int overflowed at ~21.4M major units
   periodStart       DateTime?
   periodEnd         DateTime?
   hostedInvoiceRef  String?
@@ -11197,7 +11197,7 @@ model QuotaPolicy {
   id             String   @id @default(uuid())
   organizationId String
   dimension      String
-  limit          Int? // null = unlimited by plan
+  limit          Float? // null = unlimited by plan; whole numbers, Float so byte quotas above 2^31 fit
   period         String   @default("MONTHLY")
   source         String // LICENSE | PLAN | OVERRIDE_MATERIALIZED
   createdAt      DateTime @default(now())
@@ -11231,7 +11231,7 @@ model QuotaOverride {
   id             String    @id @default(uuid())
   organizationId String
   metric         String
-  newLimit       Int
+  newLimit       Float // whole number; Float so byte limits above 2^31 fit
   reason         String
   approvedById   String
   startsAt       DateTime  @default(now())

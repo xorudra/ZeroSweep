@@ -196,7 +196,9 @@ export class QuotaEnforcementService {
    */
   async createOverride(actor: { id: string }, input: { organizationId: string; metric: string; newLimit: number; reason: string; expiresAt?: Date | null }): Promise<any> {
     if (!input.reason) throw new BadRequestException("Quota overrides require a recorded reason (§138).");
-    if (input.newLimit < 0) throw new BadRequestException("Quota override limit must be >= 0.");
+    if (!Number.isSafeInteger(input.newLimit) || input.newLimit < 0) {
+      throw new BadRequestException("Quota override limit must be a whole number from 0 to 2^53 − 1.");
+    }
     const row = await (this.prisma as any).quotaOverride.create({
       data: {
         organizationId: input.organizationId, metric: input.metric, newLimit: input.newLimit,
