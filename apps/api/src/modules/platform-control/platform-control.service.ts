@@ -161,10 +161,19 @@ export class PlatformControlDataService {
     });
   }
 
-  /** §225: complete audit trail for support access in an organization. */
+  /**
+   * §225: the audit trail for support access in ONE organization — its most
+   * recent 500 events, oldest first. Taking the first 500 in ascending order
+   * (as this did) hid the newest events, the ones an auditor looks for,
+   * as soon as an organization passed 500.
+   */
   async supportAuditTrail(organizationId: string): Promise<any[]> {
-    return (this.prisma as any).auditLog.findMany({
-      where: { organizationId, resourceType: "SupportAccessSession" }, orderBy: { createdAt: "asc" }, take: 500,
+    // Prisma reads `organizationId: undefined` as "no filter", which would
+    // hand back every tenant's support-access events.
+    if (!organizationId) throw new BadRequestException("organizationId is required.");
+    const newest = await (this.prisma as any).auditLog.findMany({
+      where: { organizationId, resourceType: "SupportAccessSession" }, orderBy: { createdAt: "desc" }, take: 500,
     });
+    return newest.reverse();
   }
 }
