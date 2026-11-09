@@ -72,7 +72,7 @@ export function leaseState(lease: JobLease, now: number): "ACTIVE" | "STALE" | "
  *  Postgres and re-runs the full authorization/scope gates in the
  *  worker. Anything else is refused, never improvised. */
 export const OPERATOR_RETRYABLE_KINDS = new Set([
-  "SCAN_ORCHESTATION",
+  "SCAN_ORCHESTRATION",
   "RETEST_EXECUTION",
   "VALIDATION_EXECUTION",
   "INTEGRATION_OUTBOX",
