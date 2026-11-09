@@ -33,31 +33,41 @@ export class OrganizationLifecycleService {
     return org;
   }
 
+  /** Run `fn` in one transaction when the client supports it, so the writes inside commit or roll back together. */
+  private inTransaction<T>(fn: (db: any) => Promise<T>): Promise<T> {
+    const root = this.prisma as any;
+    return typeof root.$transaction === "function" ? root.$transaction(fn) : fn(root);
+  }
+
   private async transition(actorId: string, organizationId: string, to: OrganizationLifecycleState, action: string, extra: Record<string, unknown> = {}): Promise<any> {
     const org = await this.getOrg(organizationId);
     const from = (org.lifecycleStatus ?? "ACTIVE") as OrganizationLifecycleState;
     if (!canTransitionLifecycle(from, to)) {
       throw new BadRequestException(`Organization lifecycle cannot move ${from} → ${to} (§86).`);
     }
-    const updated = await (this.prisma as any).organization.update({
-      where: { id: organizationId },
-      data: { lifecycleStatus: to, ...extra },
+    // The state change and its audit row commit together: a failed audit
+    // write must not leave the organization in a new, unrecorded state.
+    return this.inTransaction(async (db) => {
+      const updated = await db.organization.update({
+        where: { id: organizationId },
+        data: { lifecycleStatus: to, ...extra },
+      });
+      await this.audit.record({ actorId, organizationId, action, resourceType: "Organization", resourceId: organizationId, metadata: { from, to } }, db);
+      return updated;
     });
-    await this.audit.record({ actorId, organizationId, action, resourceType: "Organization", resourceId: organizationId, metadata: { from, to } });
-    return updated;
   }
 
-  /** §87: platform suspension. */
+  /**
+   * §87: platform suspension. `status` (what the gates read) and
+   * `lifecycleStatus` change in ONE update; two separate updates could
+   * leave the organization half-suspended if the second one failed.
+   */
   async suspend(actorId: string, organizationId: string): Promise<any> {
-    const updated = await this.transition(actorId, organizationId, "SUSPENDED", "ORGANIZATION_SUSPENDED");
-    await (this.prisma as any).organization.update({ where: { id: organizationId }, data: { status: "SUSPENDED" } });
-    return updated;
+    return this.transition(actorId, organizationId, "SUSPENDED", "ORGANIZATION_SUSPENDED", { status: "SUSPENDED" });
   }
 
   async reactivate(actorId: string, organizationId: string): Promise<any> {
-    const updated = await this.transition(actorId, organizationId, "ACTIVE", "ORGANIZATION_REACTIVATED");
-    await (this.prisma as any).organization.update({ where: { id: organizationId }, data: { status: "ACTIVE" } });
-    return updated;
+    return this.transition(actorId, organizationId, "ACTIVE", "ORGANIZATION_REACTIVATED", { status: "ACTIVE" });
   }
 
   /** §88: tenant-requested cancellation. Security history is preserved. */
