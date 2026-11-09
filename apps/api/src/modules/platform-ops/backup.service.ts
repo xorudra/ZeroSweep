@@ -29,7 +29,9 @@ const run = promisify(execFile);
  * reason — never as a success that did not happen. Artifact paths are
  * internal and are never returned to API callers.
  *
- * Restores: OWNER-only (RUN_RESTORE), typed confirmation (§202),
+ * Restores: platform administrators only (RUN_RESTORE — organization
+ * roles, OWNER included, grant no platform permission; see
+ * permissions.ts), typed confirmation (§202),
  * checksum verified BEFORE any write (§234), target must be an
  * isolated recovery database (§173) — restoring over production from
  * this plane is structurally refused. Validation results (§174) are
