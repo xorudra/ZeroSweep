@@ -213,15 +213,28 @@ export class QuotaEnforcementService {
     return row;
   }
 
-  /** Materialize plan/license quotas into QuotaPolicy rows (§45). */
-  async materializePolicies(organizationId: string, quotas: Record<string, number | null>, source: string): Promise<void> {
-    for (const [dimension, limit] of Object.entries(quotas)) {
-      const existing = await (this.prisma as any).quotaPolicy.findFirst({ where: { organizationId, dimension, period: "MONTHLY" } });
-      if (existing) {
-        await (this.prisma as any).quotaPolicy.update({ where: { id: existing.id }, data: { limit, source } });
-      } else {
-        await (this.prisma as any).quotaPolicy.create({ data: { organizationId, dimension, limit, period: "MONTHLY", source } });
+  /**
+   * Materialize plan/license quotas into QuotaPolicy rows (§45).
+   *
+   * All-or-nothing: every dimension is written or none is, so a plan change
+   * can never leave an organization on a mix of old and new limits. Pass
+   * `db` (a transaction client) to join the caller's transaction — signup
+   * and plan changes do, so the policies commit together with the
+   * subscription they came from. Without `db` it opens its own.
+   */
+  async materializePolicies(organizationId: string, quotas: Record<string, number | null>, source: string, db?: any): Promise<void> {
+    const write = async (client: any): Promise<void> => {
+      for (const [dimension, limit] of Object.entries(quotas)) {
+        const existing = await client.quotaPolicy.findFirst({ where: { organizationId, dimension, period: "MONTHLY" } });
+        if (existing) {
+          await client.quotaPolicy.update({ where: { id: existing.id }, data: { limit, source } });
+        } else {
+          await client.quotaPolicy.create({ data: { organizationId, dimension, limit, period: "MONTHLY", source } });
+        }
       }
-    }
+    };
+    if (db) return write(db);
+    const root = this.prisma as any;
+    return typeof root.$transaction === "function" ? root.$transaction(write) : write(root);
   }
 }

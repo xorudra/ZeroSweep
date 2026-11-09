@@ -36,22 +36,34 @@ export class SubscriptionService {
     const now = new Date();
     const periodEnd = new Date(now);
     periodEnd.setUTCMonth(periodEnd.getUTCMonth() + 1);
-    const sub = await (this.prisma as any).subscription.create({
-      data: {
-        organizationId: input.organizationId,
-        planVersionId: input.planVersionId,
-        status: input.status ?? "ACTIVE",
-        startedAt: now,
-        currentPeriodStart: now,
-        currentPeriodEnd: periodEnd,
-        trialEndsAt: input.trialEndsAt ?? null,
-        externalBillingReference: input.externalBillingReference ?? null,
-      },
+    // The subscription, the quota policies derived from its plan and the
+    // audit row commit together: a failure part-way must not leave a
+    // subscription whose limits are still the previous plan's.
+    const sub = await this.inTransaction(async (db) => {
+      const created = await db.subscription.create({
+        data: {
+          organizationId: input.organizationId,
+          planVersionId: input.planVersionId,
+          status: input.status ?? "ACTIVE",
+          startedAt: now,
+          currentPeriodStart: now,
+          currentPeriodEnd: periodEnd,
+          trialEndsAt: input.trialEndsAt ?? null,
+          externalBillingReference: input.externalBillingReference ?? null,
+        },
+      });
+      await this.quotas.materializePolicies(input.organizationId, (version.quotas ?? {}) as Record<string, number | null>, "PLAN", db);
+      await this.audit.record({ actorId, organizationId: input.organizationId, action: "SUBSCRIPTION_CREATED", resourceType: "Subscription", resourceId: created.id, metadata: { planVersionId: input.planVersionId, status: created.status } }, db);
+      return created;
     });
-    await this.quotas.materializePolicies(input.organizationId, (version.quotas ?? {}) as Record<string, number | null>, "PLAN");
-    this.entitlements.invalidate(input.organizationId);
-    await this.audit.record({ actorId, organizationId: input.organizationId, action: "SUBSCRIPTION_CREATED", resourceType: "Subscription", resourceId: sub.id, metadata: { planVersionId: input.planVersionId, status: sub.status } });
+    this.entitlements.invalidate(input.organizationId); // after commit, so nothing re-caches pre-commit state
     return sub;
+  }
+
+  /** Run `fn` in one transaction (clients without $transaction — unit-test doubles — run it directly). */
+  private inTransaction<T>(fn: (db: any) => Promise<T>): Promise<T> {
+    const root = this.prisma as any;
+    return typeof root.$transaction === "function" ? root.$transaction(fn) : fn(root);
   }
 
   /** §113: upgrade applies new entitlements deterministically, immediately. */
@@ -60,13 +72,16 @@ export class SubscriptionService {
     if (!sub) throw new NotFoundException("No subscription to upgrade.");
     const version = await (this.prisma as any).planVersion.findUnique({ where: { id: newPlanVersionId } });
     if (!version) throw new NotFoundException("Plan version not found.");
-    const updated = await (this.prisma as any).subscription.update({
-      where: { id: sub.id },
-      data: { planVersionId: newPlanVersionId, status: sub.status === "TRIALING" ? "ACTIVE" : sub.status },
+    const updated = await this.inTransaction(async (db) => {
+      const row = await db.subscription.update({
+        where: { id: sub.id },
+        data: { planVersionId: newPlanVersionId, status: sub.status === "TRIALING" ? "ACTIVE" : sub.status },
+      });
+      await this.quotas.materializePolicies(organizationId, (version.quotas ?? {}) as Record<string, number | null>, "PLAN", db);
+      await this.audit.record({ actorId, organizationId, action: "SUBSCRIPTION_UPDATED", resourceType: "Subscription", resourceId: sub.id, metadata: { change: "UPGRADE", fromPlanVersionId: sub.planVersionId, toPlanVersionId: newPlanVersionId } }, db);
+      return row;
     });
-    await this.quotas.materializePolicies(organizationId, (version.quotas ?? {}) as Record<string, number | null>, "PLAN");
     this.entitlements.invalidate(organizationId);
-    await this.audit.record({ actorId, organizationId, action: "SUBSCRIPTION_UPDATED", resourceType: "Subscription", resourceId: sub.id, metadata: { change: "UPGRADE", fromPlanVersionId: sub.planVersionId, toPlanVersionId: newPlanVersionId } });
     return updated;
   }
 
@@ -102,10 +117,13 @@ export class SubscriptionService {
     const version = await (this.prisma as any).planVersion.findUnique({ where: { id: newPlanVersionId } });
     if (!version) throw new NotFoundException("Plan version not found.");
     const { impact } = await this.previewDowngrade(organizationId, newPlanVersionId);
-    const updated = await (this.prisma as any).subscription.update({ where: { id: sub.id }, data: { planVersionId: newPlanVersionId } });
-    await this.quotas.materializePolicies(organizationId, (version.quotas ?? {}) as Record<string, number | null>, "PLAN");
+    const updated = await this.inTransaction(async (db) => {
+      const row = await db.subscription.update({ where: { id: sub.id }, data: { planVersionId: newPlanVersionId } });
+      await this.quotas.materializePolicies(organizationId, (version.quotas ?? {}) as Record<string, number | null>, "PLAN", db);
+      await this.audit.record({ actorId, organizationId, action: "SUBSCRIPTION_UPDATED", resourceType: "Subscription", resourceId: sub.id, metadata: { change: "DOWNGRADE", toPlanVersionId: newPlanVersionId, overLimit: impact.resultsInOverLimit, dataDeleted: false } }, db);
+      return row;
+    });
     this.entitlements.invalidate(organizationId);
-    await this.audit.record({ actorId, organizationId, action: "SUBSCRIPTION_UPDATED", resourceType: "Subscription", resourceId: sub.id, metadata: { change: "DOWNGRADE", toPlanVersionId: newPlanVersionId, overLimit: impact.resultsInOverLimit, dataDeleted: false } });
     return { subscription: updated, impact, overLimit: impact.resultsInOverLimit };
   }
 
