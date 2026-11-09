@@ -126,11 +126,20 @@ export class OrganizationLifecycleService {
     return { organization: updated, impact: preview, note: "Physical purge is executed by an operator process with its own audit record; nothing was deleted by this request (§91)." };
   }
 
-  /** §94 extension point: legal hold toggling is platform/owner governed and audited. */
+  /**
+   * §94 extension point: legal hold toggling is platform/owner governed and
+   * audited under its own actions — recording it as ROLE_CHANGED made a
+   * hold indistinguishable from a membership change in the audit trail.
+   */
   async setLegalHold(actorId: string, organizationId: string, hold: boolean): Promise<any> {
     await this.getOrg(organizationId);
-    const updated = await (this.prisma as any).organization.update({ where: { id: organizationId }, data: { legalHold: hold } });
-    await this.audit.record({ actorId, organizationId, action: "ROLE_CHANGED", resourceType: "Organization", resourceId: organizationId, metadata: { legalHold: hold } });
-    return updated;
+    return this.inTransaction(async (db) => {
+      const updated = await db.organization.update({ where: { id: organizationId }, data: { legalHold: hold } });
+      await this.audit.record({
+        actorId, organizationId, action: hold ? "ORGANIZATION_LEGAL_HOLD_PLACED" : "ORGANIZATION_LEGAL_HOLD_RELEASED",
+        resourceType: "Organization", resourceId: organizationId, metadata: { legalHold: hold },
+      }, db);
+      return updated;
+    });
   }
 }

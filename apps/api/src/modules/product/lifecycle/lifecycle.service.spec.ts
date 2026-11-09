@@ -48,3 +48,22 @@ describe("organization lifecycle: suspend / reactivate (§86–§87)", () => {
     expect(audit()).toEqual([]);
   });
 });
+
+describe("organization lifecycle: legal hold (§94)", () => {
+  it("placing and releasing a hold are audited under their own actions, not ROLE_CHANGED", async () => {
+    const { svc, org, audit } = setup();
+    await svc.setLegalHold("op-1", "org-1", true);
+    expect(org().legalHold).toBe(true);
+    await svc.setLegalHold("op-1", "org-1", false);
+    expect(org().legalHold).toBe(false);
+    expect(audit().map((a) => a.action)).toEqual(["ORGANIZATION_LEGAL_HOLD_PLACED", "ORGANIZATION_LEGAL_HOLD_RELEASED"]);
+    expect(audit().map((a) => a.metadata)).toEqual([{ legalHold: true }, { legalHold: false }]);
+  });
+
+  it("a failed audit write rolls the hold back", async () => {
+    const { svc, org, audit } = setup({ auditRejected: true });
+    await expect(svc.setLegalHold("op-1", "org-1", true)).rejects.toThrow(/audit write rejected/);
+    expect(org().legalHold).toBe(false);
+    expect(audit()).toEqual([]);
+  });
+});

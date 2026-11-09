@@ -290,6 +290,6 @@ describe("product RBAC + audit vocabulary (§135–§137)", () => {
     expect(hasBillingPermission("VIEWER", "MANAGE_BILLING")).toBe(false);
     expect(hasBillingPermission("VIEWER", "VIEW_USAGE")).toBe(true);
     expect(PRODUCT_AUDIT_ACTIONS).toContain("LICENSE_INSTALLED");
-    expect(PRODUCT_AUDIT_ACTIONS).toHaveLength(23);
+    expect(PRODUCT_AUDIT_ACTIONS).toHaveLength(25);
   });
 });
