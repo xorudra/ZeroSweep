@@ -115,15 +115,22 @@ export class PlatformControlDataService {
     if (!session) throw new NotFoundException("Support session not found.");
     if (session.status !== "PENDING_APPROVAL") throw new BadRequestException(`Support session is ${session.status}; only PENDING_APPROVAL can be approved.`);
     if (session.expiresAt < new Date()) throw new BadRequestException("Support session has already expired (§103).");
-    const updated = await (this.prisma as any).supportAccessSession.update({
-      where: { id: sessionId },
-      data: { status: "ACTIVE", tenantApproved: true, approvedById: approverId, startedAt: new Date() },
-    });
-    await this.audit.record({
-      actorId: approverId, organizationId, action: "SUPPORT_ACCESS_APPROVED",
-      resourceType: "SupportAccessSession", resourceId: sessionId, metadata: {},
-    });
-    return updated;
+    // The approval and its audit row commit together. If the audit write
+    // fails, the approval rolls back instead of leaving an ACTIVE session
+    // that has no audit record (§103/§225).
+    const approve = async (db: any) => {
+      const updated = await db.supportAccessSession.update({
+        where: { id: sessionId },
+        data: { status: "ACTIVE", tenantApproved: true, approvedById: approverId, startedAt: new Date() },
+      });
+      await this.audit.record({
+        actorId: approverId, organizationId, action: "SUPPORT_ACCESS_APPROVED",
+        resourceType: "SupportAccessSession", resourceId: sessionId, metadata: {},
+      }, db);
+      return updated;
+    };
+    const root = this.prisma as any;
+    return typeof root.$transaction === "function" ? root.$transaction(approve) : approve(root);
   }
 
   async endSupportSession(operatorId: string, sessionId: string): Promise<any> {
