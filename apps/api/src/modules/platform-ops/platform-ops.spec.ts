@@ -271,7 +271,7 @@ describe("overview: workers + SLOs (§197–§199, §124–§127)", () => {
     const db = makeDb();
     db.workerNode.rows.push({
       id: "w1", workerId: "w-1", hostname: "h", version: "1", workerType: "GENERAL_WORKER",
-      capabilities: [], activeJobs: 0, status: "ONLINE", lastHeartbeat: new Date(Date.now() - 3_600_000),
+      capabilities: [], activeJobs: 0, status: "ONLINE", lastHeartbeat: new Date(Date.now() - 4_800_000),
     });
     const { items } = await makeOverview(db).listWorkers(admin);
     expect(items[0]!.status).toBe("OFFLINE");

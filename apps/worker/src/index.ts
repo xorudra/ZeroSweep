@@ -202,16 +202,27 @@ for (const w of workers) {
   w.on("error", (err) => logger.error("worker error", { queue: w.name, error: err.message }));
 }
 
+let lastDbHeartbeatAt = 0;
+let lastDbHeartbeatKey = "";
+
 async function registerAndHeartbeat(): Promise<void> {
   const record = registrationRecord(workerId, activeJobs);
-  try {
-    await prisma.workerNode.upsert({
-      where: { workerId },
-      create: record,
-      update: { lastHeartbeat: record.lastHeartbeat, status: draining ? "DRAINING" : record.status, activeJobs, capabilities: record.capabilities as never, workerType: record.workerType },
-    });
-  } catch (e) {
-    logger.warn("worker registration heartbeat failed (database unavailable?)", { error: e instanceof Error ? e.message : "unknown" });
+  // DB writes are throttled: the health file below still updates every tick,
+  // but Postgres is only written when status/jobs change or every 30 min,
+  // so Neon can scale to zero between beats (§199 thresholds match).
+  const dbKey = `${draining ? "DRAINING" : record.status}|${activeJobs}`;
+  if (dbKey !== lastDbHeartbeatKey || Date.now() - lastDbHeartbeatAt >= 30 * 60_000) {
+    try {
+      await prisma.workerNode.upsert({
+        where: { workerId },
+        create: record,
+        update: { lastHeartbeat: record.lastHeartbeat, status: draining ? "DRAINING" : record.status, activeJobs, capabilities: record.capabilities as never, workerType: record.workerType },
+      });
+      lastDbHeartbeatAt = Date.now();
+      lastDbHeartbeatKey = dbKey;
+    } catch (e) {
+      logger.warn("worker registration heartbeat failed (database unavailable?)", { error: e instanceof Error ? e.message : "unknown" });
+    }
   }
   const health: WorkerHealth = {
     status: redisConnected ? "ok" : "degraded",

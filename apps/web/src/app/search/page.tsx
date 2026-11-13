@@ -88,7 +88,7 @@ export default function Page() {
           placeholder="Search, or use the DSL — e.g. severity:critical kev:true technology:wordpress"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") void runSearch(query); }}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.isComposing) void runSearch(query); }}
         />
         <button className="rounded border border-slate-700 px-4 py-2 text-sm disabled:opacity-50" disabled={busy} onClick={() => void runSearch(query)}>Search</button>
         <button className="rounded border border-slate-700 px-4 py-2 text-sm disabled:opacity-50" disabled={busy} onClick={() => void askAi()}>Ask AI</button>

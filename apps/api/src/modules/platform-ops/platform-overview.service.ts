@@ -75,16 +75,18 @@ export class PlatformOverviewService {
     };
   }
 
-  /** §199: worker registry with heartbeat-derived status. A worker is
-   *  STALE after 2 missed minutes, OFFLINE after 10 — status is derived
-   *  from the heartbeat, never trusted from the row (§48). */
+  /** §199: worker registry with heartbeat-derived status. The worker
+   *  writes its DB heartbeat every 30 min by design (instantly on any
+   *  status/job change) so Neon can scale to zero between beats; a worker
+   *  is STALE after 35 min, OFFLINE after 70 — status is derived from the
+   *  heartbeat, never trusted from the row (§48). */
   async listWorkers(user: RequestUser) {
     requirePlatformPermission(user, "VIEW_PLATFORM_HEALTH");
     const rows = await this.prisma.workerNode.findMany({ orderBy: { lastHeartbeat: "desc" }, take: 100 });
     const now = Date.now();
     const items = rows.map((w) => {
       const ageMs = now - new Date(w.lastHeartbeat).getTime();
-      const derived = ageMs <= 120_000 ? "ONLINE" : ageMs <= 600_000 ? "STALE" : "OFFLINE";
+      const derived = ageMs <= 35 * 60_000 ? "ONLINE" : ageMs <= 70 * 60_000 ? "STALE" : "OFFLINE";
       return {
         id: w.id, workerId: w.workerId, hostname: w.hostname, version: w.version,
         workerType: w.workerType, capabilities: w.capabilities, activeJobs: w.activeJobs,
