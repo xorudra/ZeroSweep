@@ -88,7 +88,7 @@ export default function CopilotPage() {
           {error && <p className="mt-3 text-sm text-rose-300">{error}</p>}
           <div className="mt-4 flex gap-2">
             <input value={input} onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter" && !e.isComposing) void send(); }}
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) void send(); }}
               placeholder="Ask about findings, risk, remediation…"
               className="flex-1 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100" />
             <button disabled={busy || !input.trim()} onClick={() => void send()}
