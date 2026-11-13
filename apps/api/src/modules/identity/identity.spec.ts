@@ -582,9 +582,21 @@ describe("domains & invitations (§129, §63–65)", () => {
     const admin = await seedUser("org-a", "admin@example.com", "OWNER");
     const me = asUser(admin.id, admin.email, "org-a", "OWNER");
     const invite = await w.governance.createInvitation(me, { email: "new@example.com", role: "ANALYST" }) as { token: string };
-    const accepted = await w.governance.acceptInvitation(invite.token, { name: "Rudra", password: "Brand-New-Pass-42!" }) as { accepted: boolean };
+    const accepted = await w.governance.acceptInvitation(invite.token, { name: "Rudra", password: "Brand-New-Pass-42!", ageConfirmed: true }) as { accepted: boolean };
     expect(accepted.accepted).toBe(true);
     await expect(w.governance.acceptInvitation(invite.token, {})).rejects.toThrow(/invalid or already used/);
+  });
+
+  it("invitation acceptance refuses account creation without the 18+ confirmation and does not burn the token", async () => {
+    const w = makeWorld();
+    await seedOrg("org-a");
+    const admin = await seedUser("org-a", "admin@example.com", "OWNER");
+    const me = asUser(admin.id, admin.email, "org-a", "OWNER");
+    const invite = await w.governance.createInvitation(me, { email: "young@example.com", role: "ANALYST" }) as { token: string };
+    await expect(w.governance.acceptInvitation(invite.token, { name: "Young", password: "Brand-New-Pass-42!" })).rejects.toThrow(/18 years or older/);
+    await expect(w.governance.acceptInvitation(invite.token, { name: "Young", password: "Brand-New-Pass-42!", ageConfirmed: false })).rejects.toThrow(/18 years or older/);
+    const accepted = await w.governance.acceptInvitation(invite.token, { name: "Young", password: "Brand-New-Pass-42!", ageConfirmed: true }) as { accepted: boolean };
+    expect(accepted.accepted).toBe(true);
   });
 });
 

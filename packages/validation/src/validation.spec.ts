@@ -54,14 +54,18 @@ describe("registration consent record (Launch Safety F26)", () => {
     organizationName: "New Org",
   };
   it("accepts registration with explicit acceptance of the current terms version", () => {
-    const parsed = registerSchema.safeParse({ ...base, termsAccepted: true, termsVersion: CURRENT_TERMS_VERSION });
+    const parsed = registerSchema.safeParse({ ...base, termsAccepted: true, termsVersion: CURRENT_TERMS_VERSION, ageConfirmed: true });
     expect(parsed.success).toBe(true);
   });
   it("rejects registration with no acceptance, a false acceptance, or no version", () => {
-    expect(registerSchema.safeParse({ ...base, termsVersion: CURRENT_TERMS_VERSION }).success).toBe(false);
-    expect(registerSchema.safeParse({ ...base, termsAccepted: false, termsVersion: CURRENT_TERMS_VERSION }).success).toBe(false);
-    expect(registerSchema.safeParse({ ...base, termsAccepted: true }).success).toBe(false);
-    expect(registerSchema.safeParse({ ...base, termsAccepted: true, termsVersion: "" }).success).toBe(false);
+    expect(registerSchema.safeParse({ ...base, termsVersion: CURRENT_TERMS_VERSION, ageConfirmed: true }).success).toBe(false);
+    expect(registerSchema.safeParse({ ...base, termsAccepted: false, termsVersion: CURRENT_TERMS_VERSION, ageConfirmed: true }).success).toBe(false);
+    expect(registerSchema.safeParse({ ...base, termsAccepted: true, ageConfirmed: true }).success).toBe(false);
+    expect(registerSchema.safeParse({ ...base, termsAccepted: true, termsVersion: "", ageConfirmed: true }).success).toBe(false);
+  });
+  it("rejects registration without the 18+ age confirmation", () => {
+    expect(registerSchema.safeParse({ ...base, termsAccepted: true, termsVersion: CURRENT_TERMS_VERSION }).success).toBe(false);
+    expect(registerSchema.safeParse({ ...base, termsAccepted: true, termsVersion: CURRENT_TERMS_VERSION, ageConfirmed: false }).success).toBe(false);
   });
 });
 

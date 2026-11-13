@@ -28,6 +28,7 @@ export default function Component() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [organizationName, setOrganizationName] = useState("");
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -178,7 +179,7 @@ export default function Component() {
     try {
       const res = isLogin
         ? await api.login(email, password)
-        : await api.register(name, email, password, organizationName);
+        : await api.register(name, email, password, organizationName, ageConfirmed);
       setToken(res.accessToken);
       router.replace("/");
     } catch (err) {
@@ -381,12 +382,18 @@ export default function Component() {
               autoComplete={isLogin ? "current-password" : "new-password"}
               required
             />
+            {!isLogin && (
+              <label style={{ display: "flex", gap: "0.5rem", alignItems: "flex-start", fontSize: "0.8rem", color: "#bbb", lineHeight: 1.5, textAlign: "left", cursor: "pointer" }}>
+                <input type="checkbox" checked={ageConfirmed} onChange={(e) => setAgeConfirmed(e.target.checked)} required style={{ marginTop: "0.2rem" }} />
+                I confirm I am 18 years or older
+              </label>
+            )}
             {error ? (
               <p role="alert" style={{ margin: 0, fontSize: "0.85rem", color: "#fca5a5", textAlign: "left" }}>
                 {error}
               </p>
             ) : null}
-            <button type="submit" style={primaryBtn} disabled={busy}>
+            <button type="submit" style={primaryBtn} disabled={busy || (!isLogin && !ageConfirmed)}>
               {isLogin ? (busy ? "Signing in…" : "Sign In") : busy ? "Creating account…" : "Sign Up"}
             </button>
             {!isLogin ? (

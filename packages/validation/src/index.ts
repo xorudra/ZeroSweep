@@ -106,6 +106,11 @@ export const registerSchema = z.object({
     message: "Terms of Service and Privacy Policy acceptance is required",
   }),
   termsVersion: z.string().min(1).max(50),
+  /** Age gate (DPDP): registration requires an explicit 18+ confirmation,
+   *  enforced here so no client can register an account without it. */
+  ageConfirmed: z.boolean().refine((v) => v === true, {
+    message: "You must confirm you are 18 years or older",
+  }),
 });
 
 /** Self-service account deletion (Launch Safety F28): password-confirmed

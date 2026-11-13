@@ -8,6 +8,7 @@ const VALID = {
   organizationName: "New Org",
   termsAccepted: true,
   termsVersion: "2026-10-10",
+  ageConfirmed: true,
 };
 
 function makeService() {
@@ -53,6 +54,14 @@ describe("AuthService.register consent record (F26)", () => {
     const { svc } = makeService();
     const { termsVersion: _omit, ...withoutVersion } = VALID;
     await expect(svc.register(withoutVersion, "203.0.113.9")).rejects.toThrow();
+  });
+
+  it("refuses registration without the 18+ age confirmation", async () => {
+    const { svc, created } = makeService();
+    const { ageConfirmed: _omit, ...withoutAge } = VALID;
+    await expect(svc.register(withoutAge, "203.0.113.9")).rejects.toThrow();
+    await expect(svc.register({ ...VALID, ageConfirmed: false }, "203.0.113.9")).rejects.toThrow();
+    expect(created.userData).toBeUndefined();
   });
 });
 

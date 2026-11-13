@@ -149,7 +149,7 @@ describe("A7 session-linked JWTs (guard + refresh + logout)", () => {
 
   const registerBody = {
     name: "A7 User", email: EMAIL, password: PASSWORD, organizationName: "A7 Org",
-    termsAccepted: true, termsVersion: "2026-10-10",
+    termsAccepted: true, termsVersion: "2026-10-10", ageConfirmed: true,
   };
 
   async function login() {

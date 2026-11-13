@@ -18,6 +18,7 @@ function InviteForm() {
   const [token, setToken] = useState(params.get("token") ?? "");
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -29,7 +30,7 @@ function InviteForm() {
     try {
       await apiFetch("/invitations/accept", {
         method: "POST",
-        body: JSON.stringify({ token: token.trim(), name: name.trim(), password }),
+        body: JSON.stringify({ token: token.trim(), name: name.trim(), password, ageConfirmed }),
       });
       setDone(true);
     } catch (err) {
@@ -70,8 +71,12 @@ function InviteForm() {
               <input style={input} type="text" placeholder="Invitation token" aria-label="Invitation token" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" required />
               <input style={input} type="text" placeholder="Full Name" aria-label="Full name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required />
               <input style={input} type="password" placeholder="Choose a password" aria-label="Password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required />
+              <label style={{ display: "flex", gap: "0.5rem", alignItems: "flex-start", fontSize: "0.8rem", color: "#bbb", lineHeight: 1.5, textAlign: "left", cursor: "pointer" }}>
+                <input type="checkbox" checked={ageConfirmed} onChange={(e) => setAgeConfirmed(e.target.checked)} required style={{ marginTop: "0.2rem" }} />
+                I confirm I am 18 years or older
+              </label>
               {error ? <p role="alert" style={{ margin: 0, fontSize: "0.85rem", color: "#fca5a5", textAlign: "left" }}>{error}</p> : null}
-              <button type="submit" style={primaryBtn} disabled={busy}>{busy ? "Creating account…" : "Create my account"}</button>
+              <button type="submit" style={{ ...primaryBtn, opacity: busy || !ageConfirmed ? 0.6 : 1 }} disabled={busy || !ageConfirmed}>{busy ? "Creating account…" : "Create my account"}</button>
               <p style={{ margin: 0, fontSize: "0.75rem", color: "#888", lineHeight: 1.5 }}>
                 By accepting you agree to the <Link href="/legal/terms" style={{ color: "#bbb", textDecoration: "underline" }}>Terms of Service</Link> and <Link href="/legal/privacy" style={{ color: "#bbb", textDecoration: "underline" }}>Privacy Policy</Link> — and that you will only assess targets you own or are authorized to test.
               </p>

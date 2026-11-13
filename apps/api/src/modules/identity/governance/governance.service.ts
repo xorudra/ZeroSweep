@@ -200,7 +200,7 @@ export class GovernanceService {
 
   /** Accept an invitation (§63–65): token is single-use + hashed; expired
    *  invitations can never be accepted. Creates the user if needed. */
-  async acceptInvitation(token: string, body: { name?: string; password?: string }) {
+  async acceptInvitation(token: string, body: { name?: string; password?: string; ageConfirmed?: boolean }) {
     const invitation = await this.prisma.organizationInvitation.findUnique({ where: { tokenHash: sha256Hex(token) } });
     if (!invitation || invitation.status !== "PENDING") throw new BadRequestException("Invitation is invalid or already used");
     if (new Date(invitation.expiresAt as Date).getTime() < Date.now()) {
@@ -209,6 +209,11 @@ export class GovernanceService {
     }
     let user = await this.prisma.user.findUnique({ where: { normalizedEmail: invitation.normalizedEmail } });
     if (!user) {
+      // Age gate (DPDP): creating an account requires an explicit 18+
+      // confirmation. Checked before the invitation is consumed, so a
+      // refusal never burns the single-use token. Existing accounts
+      // accepting another invitation are not re-gated.
+      if (body.ageConfirmed !== true) throw new BadRequestException("You must confirm you are 18 years or older to create an account");
       if (!body.password) throw new BadRequestException("A password is required to create the account");
       await this.assertPasswordAllowed(invitation.organizationId as string, body.password);
       user = await this.prisma.user.create({

@@ -407,7 +407,7 @@ export class InvitationsController {
 
   @Public()
   @Post("accept")
-  async accept(@Body() body: { token: string; name?: string; password?: string }) {
+  async accept(@Body() body: { token: string; name?: string; password?: string; ageConfirmed?: boolean }) {
     return this.governance.acceptInvitation(body.token, body);
   }
 }
