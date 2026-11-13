@@ -1,10 +1,16 @@
 import type { ReactNode } from "react";
 import { headers } from "next/headers";
+import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth";
 import { Shell } from "@/components/Shell";
 
 export const metadata = { title: "ZeroSweep — Authorized VAPT Platform", description: "GUI-first automated VAPT and security-assessment orchestration platform." };
+
+// Self-hosted at build time by next/font — the browser never fetches
+// fonts from Google's servers at runtime.
+const plexSans = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-plex-sans", display: "swap" });
+const plexMono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-plex-mono", display: "swap" });
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   // The middleware stamps the request with its auth verdict so the very
@@ -13,12 +19,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   const initialAuth = verdict === "valid" || verdict === "anon" ? verdict : null;
   return (
     <html lang="en">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
-      </head>
-      <body>
+      <body className={`${plexSans.variable} ${plexMono.variable}`}>
         <AuthProvider initialAuth={initialAuth}>
           <Shell>{children}</Shell>
         </AuthProvider>

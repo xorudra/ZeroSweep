@@ -8,12 +8,12 @@
 body {
   background-color: #eef3f6;
   color: #131416;
-  font-family: "IBM Plex Sans", Inter, system-ui, sans-serif;
+  font-family: var(--font-plex-sans), "IBM Plex Sans", Inter, system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
 }
 
 .font-mono {
-  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  font-family: var(--font-plex-mono), "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 /* Keyboard focus must stay VISIBLE (Launch Safety D22). Teal on the
