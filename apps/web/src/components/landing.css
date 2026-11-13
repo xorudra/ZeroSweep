@@ -87,7 +87,9 @@
 .zs-landing .footer p { font-size: 12px; opacity: 0.55; margin-top: 8px; line-height: 1.6; max-width: 320px; }
 .zs-landing .footer .invite { display: inline-block; margin-top: 12px; font-size: 11px; letter-spacing: 1.5px; color: #e8e8e8; border: 1px solid rgba(255, 255, 255, 0.4); border-radius: 999px; padding: 6px 12px; }
 .zs-landing .fsocial { margin-top: 16px; display: flex; gap: 8px; flex-wrap: wrap; }
-.zs-landing .fsocial a { display: inline-block; font-size: 12px; color: #ffffff; text-decoration: none; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 999px; padding: 6px 12px; opacity: 0.8; }
+.zs-landing .fbrand-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: space-between; }
+.zs-landing .fbrand-row .fsocial { margin-top: 0; gap: 16px; }
+.zs-landing .fsocial a { width: 34px; height: 34px; color: #ffffff; text-decoration: none; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; opacity: 0.85; }
 .zs-landing .fcol b { display: block; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; opacity: 0.45; margin-bottom: 4px; }
 .zs-landing .fcol a { display: block; font-size: 13px; color: #ffffff; text-decoration: none; opacity: 0.75; margin-top: 10px; }
 .zs-landing .fcol a:hover, .zs-landing .fsocial a:hover { opacity: 1; }
