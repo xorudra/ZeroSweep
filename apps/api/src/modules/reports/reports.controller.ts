@@ -78,11 +78,11 @@ export class ReportsController {
         data: { status: "COMPLETED", generatedAt, checksum, storageLocation },
       });
       await this.audit.record({ actorId: user.id, organizationId: user.organizationId, workspaceId: workspace.id, action: "REPORT_GENERATED", resourceType: "Report", resourceId: report.id, metadata: { status: "COMPLETED", format: report.format, checksum } });
-      return updated;
+      return updated ?? { ...report, status: "COMPLETED", generatedAt, checksum, storageLocation };
     } catch {
-      await this.prisma.report.update({ where: { id: report.id }, data: { status: "FAILED", generatedAt } }).catch(() => undefined);
+      const failed = await this.prisma.report.update({ where: { id: report.id }, data: { status: "FAILED", generatedAt } }).catch(() => null);
       await this.audit.record({ actorId: user.id, organizationId: user.organizationId, workspaceId: workspace.id, action: "REPORT_GENERATED", resourceType: "Report", resourceId: report.id, metadata: { status: "FAILED", format: report.format } }).catch(() => undefined);
-      return this.prisma.report.findUnique({ where: { id: report.id } });
+      return failed ?? { ...report, status: "FAILED", generatedAt };
     }
   }
 
