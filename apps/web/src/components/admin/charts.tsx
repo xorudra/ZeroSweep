@@ -1,0 +1,97 @@
+import { formatCount } from "./format";
+
+/**
+ * Small, dependency-free charts. Each series is drawn on its OWN scale
+ * (0 → its own peak), and the figure next to it says so; the numbers are
+ * the series as the API returned them, never smoothed or extended.
+ */
+
+const W = 720;
+const H = 104;
+const PAD_X = 6;
+const TOP = 8;
+const BASE = 96;
+
+function points(values: number[]): Array<[number, number]> {
+  const max = Math.max(...values, 0);
+  const step = values.length > 1 ? (W - PAD_X * 2) / (values.length - 1) : 0;
+  return values.map((v, i) => [PAD_X + i * step, max === 0 ? BASE : BASE - (v / max) * (BASE - TOP)]);
+}
+
+export function sparkSummary(values: number[]): { peak: number; total: number; low: number } {
+  return { peak: Math.max(...values, 0), total: values.reduce((a, b) => a + b, 0), low: values.length ? Math.min(...values) : 0 };
+}
+
+/** "2026-10-31" → "10-31". */
+const mmdd = (day: string) => day.slice(5);
+
+export function Sparkline({ id, values, days, color, label }: { id: string; values: number[]; days: string[]; color: string; label: string }) {
+  const pts = points(values);
+  const line = pts.map(([x, y], i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+  const area = pts.length ? `${line} L${pts[pts.length - 1][0].toFixed(1)},${BASE} L${pts[0][0].toFixed(1)},${BASE} Z` : "";
+  const { peak, low } = sparkSummary(values);
+  const ticks = [0, 3, 6, 9, values.length - 1].filter((i, n, a) => i >= 0 && a.indexOf(i) === n);
+  return (
+    <div>
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        preserveAspectRatio="none"
+        role="img"
+        aria-label={`${label} per day over the last ${values.length} days, from a low of ${formatCount(low)} to a peak of ${formatCount(peak)}`}
+        className="block h-[104px] w-full overflow-visible"
+      >
+        <defs>
+          <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor={color} stopOpacity="0.34" />
+            <stop offset="1" stopColor={color} stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {[TOP, (TOP + BASE) / 2, BASE].map((y) => (
+          <line key={y} x1="0" y1={y} x2={W} y2={y} stroke="rgb(var(--zs-line))" strokeWidth="1" strokeDasharray="3 5" vectorEffect="non-scaling-stroke" />
+        ))}
+        {area ? <path d={area} fill={`url(#${id})`} stroke="none" /> : null}
+        {line ? <path d={line} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" /> : null}
+      </svg>
+      <div className="zs-xl font-mono text-[11px] text-zs-dim" aria-hidden="true">
+        {ticks.map((i) => (
+          <span key={i} style={{ left: `${(pts[i]?.[0] ?? 0) / W * 100}%` }}>{days[i] ? mmdd(days[i]) : ""}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function BarRow({ label, value, max, color }: { label: string; value: number; max: number; color: string }) {
+  const pct = max > 0 ? Math.max(value > 0 ? 2 : 0, (value / max) * 100) : 0;
+  return (
+    <li>
+      <p className="flex justify-between text-xs font-medium text-zs-muted">
+        <span>{label}</span>
+        <b className="font-semibold tabular-nums text-zs-text">{formatCount(value)}</b>
+      </p>
+      <div className="mt-1.5 h-2 rounded-full bg-zs-line">
+        <div className="h-2 rounded-full" style={{ width: `${pct}%`, background: color }} />
+      </div>
+    </li>
+  );
+}
+
+export function StackBar({ segments }: { segments: Array<{ name: string; n: number; color: string }> }) {
+  const live = segments.filter((s) => s.n > 0);
+  return (
+    <>
+      <div aria-hidden="true" className="my-4 flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-zs-line">
+        {live.map((s) => <span key={s.name} style={{ flex: `${s.n} 1 0%`, background: s.color }} />)}
+      </div>
+      <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(130px,100%),1fr))] gap-x-4 gap-y-2">
+        {segments.map((s) => (
+          <li key={s.name} className="flex items-center gap-2 text-xs text-zs-muted">
+            <span aria-hidden="true" className="inline-block h-2.5 w-2.5 flex-none rounded-[4px]" style={{ background: s.color }} />
+            {s.name}
+            <b className="ml-auto font-semibold tabular-nums text-zs-text">{formatCount(s.n)}</b>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}

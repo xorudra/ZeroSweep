@@ -383,7 +383,10 @@ export function Shell({ children }: { children: ReactNode }) {
       </div>
     );
   }
-  const canAdmin = Boolean(me?.isPlatformAdmin) || me?.role === "OWNER" || me?.role === "ADMIN";
+  // The admin plane is gated by the deployment-level platform-admin flag alone: an
+  // organization OWNER or ADMIN gets a 403 from every /platform/* route, so offering
+  // them the link only leads to a closed door.
+  const canAdmin = Boolean(me?.isPlatformAdmin);
   const initials = (me?.name ?? "Rudra Singh").split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
   const contentProps = {
     me, canAdmin, pathname, open, setOpen, query, setQuery, results, allItems, logout,

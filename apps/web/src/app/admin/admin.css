@@ -1,0 +1,162 @@
+/*
+ * Admin plane skin ("Dashdark"): deep-navy panels, hairline borders, one
+ * magenta accent, cyan for secondary data. The console keeps its light
+ * framed-sheet skin; this surface is dark ON PURPOSE so an operator always
+ * knows they are inside the platform plane.
+ *
+ * Tokens are RGB triplets so Tailwind can apply opacity to them
+ * (bg-zs-ok/15, border-zs-accent/40); tailwind.config.ts maps them to the
+ * `zs-*` colour names. Everything is scoped to .zs-admin.
+ */
+.zs-admin {
+  --zs-bg: 10 15 39;
+  --zs-panel: 19 26 56;
+  --zs-inset: 13 21 47;
+  --zs-hover: 23 31 66;
+  --zs-line: 35 46 87;
+  --zs-line2: 27 36 71;
+  --zs-ctl-line: 95 108 163;
+  --zs-text: 255 255 255;
+  --zs-muted: 174 180 209;
+  --zs-dim: 143 153 196;
+  --zs-chip-t: 201 207 234;
+  --zs-accent: 203 60 255;
+  --zs-accent-h: 214 96 255;
+  --zs-accent-t: 233 184 255;
+  --zs-on-accent: 10 15 39;
+  --zs-ok: 47 214 115;
+  --zs-warn: 245 197 66;
+  --zs-err: 255 92 122;
+  --zs-err-t: 255 138 160;
+  --zs-info: 87 199 255;
+  --zs-violet: 108 92 231;
+  /* topology pad tiers */
+  --zs-c-edge: 87 199 255;
+  --zs-c-app: 203 60 255;
+  --zs-c-data: 108 92 231;
+  --zs-c-warn: 245 197 66;
+  --zs-c-err: 255 92 122;
+  --zs-c-idle: 143 153 196;
+  --zs-grid: 174 180 209;
+
+  color: rgb(var(--zs-text));
+  background:
+    radial-gradient(900px 520px at 82% -8%, rgb(var(--zs-accent) / 0.17), transparent 70%),
+    radial-gradient(760px 460px at 0% 104%, rgb(var(--zs-info) / 0.09), transparent 70%),
+    rgb(var(--zs-bg));
+  border-top: 2px solid rgb(var(--zs-accent));
+}
+
+.zs-admin :focus-visible {
+  outline: 2px solid rgb(var(--zs-accent-t));
+  outline-offset: 2px;
+}
+
+/* gradient hairline on the one highlighted card per screen */
+.zs-hl::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 12px;
+  padding: 1px;
+  pointer-events: none;
+  opacity: 0.75;
+  background: linear-gradient(135deg, rgb(var(--zs-accent) / 0.9), rgb(var(--zs-violet)) 48%, rgb(var(--zs-info) / 0.8));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+/* loading placeholders */
+.zs-sk {
+  border-radius: 8px;
+  background: linear-gradient(90deg, rgb(var(--zs-line2)) 25%, rgb(var(--zs-hover)) 50%, rgb(var(--zs-line2)) 75%) 0 0 / 200% 100%;
+  animation: zs-sk 1.6s linear infinite;
+}
+@keyframes zs-sk {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+/* sparkline x labels: centred on their data point */
+.zs-xl { position: relative; height: 18px; margin-top: 6px; }
+.zs-xl span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+
+/* ---- 3D platform topology (CSS 3D, no WebGL: stays crisp and cheap) ---- */
+.zs-topo { container-type: inline-size; container-name: zs-topo; }
+.zs-topo-box { --k: 1; position: relative; height: calc(400px * var(--k)); margin-top: 10px; overflow: hidden; }
+.zs-topo-box::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(420px 250px at 50% 52%, rgb(var(--zs-accent) / 0.14), transparent 72%);
+}
+.zs-topo-scene { position: absolute; left: 50%; top: 0; width: 680px; height: 400px; margin-left: -340px; transform: scale(var(--k)); transform-origin: 50% 0; }
+.zs-topo-plane { position: absolute; left: 340px; top: 200px; width: 0; height: 0; transform-style: preserve-3d; transform: rotateX(58deg) rotateZ(-30deg); }
+.zs-topo-floor {
+  position: absolute; left: -609px; top: -635px; width: 1218px; height: 1270px;
+  background:
+    linear-gradient(rgb(var(--zs-grid) / 0.12) 1px, transparent 1px) 0 0 / 48px 48px,
+    linear-gradient(90deg, rgb(var(--zs-grid) / 0.12) 1px, transparent 1px) 0 0 / 48px 48px;
+  -webkit-mask-image: radial-gradient(closest-side, #000 42%, transparent 88%);
+  mask-image: radial-gradient(closest-side, #000 42%, transparent 88%);
+}
+.zs-topo-edge { position: absolute; height: 3px; margin-top: -1.5px; border-radius: 3px; background: rgb(var(--zs-accent) / 0.3); transform-origin: 0 50%; overflow: hidden; }
+.zs-topo-pulse {
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+  background: linear-gradient(90deg, transparent 0, transparent 4%, rgb(var(--zs-accent-t)) 16%, transparent 24%);
+  transform: translateX(-30%);
+  animation: zs-flow 3.2s linear infinite;
+}
+.zs-t-edge { --c: var(--zs-c-edge); }
+.zs-t-app { --c: var(--zs-c-app); }
+.zs-t-data { --c: var(--zs-c-data); }
+.zs-t-warn { --c: var(--zs-c-warn); }
+.zs-t-err { --c: var(--zs-c-err); }
+.zs-t-idle { --c: var(--zs-c-idle); }
+.zs-topo-pad {
+  position: absolute; width: 92px; height: 60px; border-radius: 12px;
+  border: 1.5px solid rgb(var(--c) / 0.7);
+  background: linear-gradient(145deg, rgb(var(--c) / 0.3), rgb(var(--c) / 0.08));
+  box-shadow: 0 0 28px rgb(var(--c) / 0.35);
+  transform-style: preserve-3d;
+}
+.zs-topo-pad::before { content: ""; position: absolute; inset: -1.5px; border-radius: 12px; background: rgb(var(--c) / 0.45); transform: translateZ(-10px); }
+.zs-topo-pad.zs-t-warn, .zs-topo-pad.zs-t-err { animation: zs-breathe 2.6s ease-in-out infinite; }
+.zs-topo-node {
+  position: absolute; width: 140px; height: 52px; padding: 0 10px;
+  display: flex; flex-direction: column; justify-content: center; gap: 3px;
+  border-radius: 10px; border: 1px solid rgb(var(--c) / 0.6);
+  background: linear-gradient(180deg, rgb(var(--c) / 0.2), rgb(var(--c) / 0.07)), rgb(var(--zs-panel));
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
+  transform-origin: 50% 100%;
+  transform: rotateZ(30deg) rotateX(-58deg);
+}
+.zs-topo-node::after {
+  content: ""; position: absolute; left: 50%; bottom: -6px; width: 10px; height: 10px; margin-left: -5px;
+  background: rgb(var(--zs-panel)); border: solid rgb(var(--c) / 0.6); border-width: 0 1px 1px 0; transform: rotate(45deg);
+}
+.zs-topo-node b { display: flex; align-items: center; gap: 7px; font-size: 12.5px; line-height: 1.2; font-weight: 600; color: rgb(var(--zs-text)); }
+.zs-topo-node i { font-size: 11px; line-height: 1.3; font-style: normal; color: rgb(var(--zs-muted)); }
+
+@keyframes zs-flow { from { transform: translateX(-30%); } to { transform: translateX(100%); } }
+@keyframes zs-breathe {
+  0%, 100% { box-shadow: 0 0 18px rgb(var(--c) / 0.25); }
+  50% { box-shadow: 0 0 40px rgb(var(--c) / 0.6); }
+}
+
+@container zs-topo (max-width: 720px) { .zs-topo-box { --k: 0.86; } }
+@container zs-topo (max-width: 600px) { .zs-topo-box { --k: 0.7; } }
+@container zs-topo (max-width: 480px) { .zs-topo-box { --k: 0.54; } }
+@container zs-topo (max-width: 380px) { .zs-topo-box { --k: 0.42; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .zs-topo-pulse, .zs-sk, .zs-topo-pad.zs-t-warn, .zs-topo-pad.zs-t-err { animation: none; }
+  .zs-topo-pulse { transform: translateX(30%); }
+}
+
+/* A grid with no explicit column template sizes its implicit track to its widest content, and a table's minimum
+   width then pushes the whole page sideways on a phone. Grids that name their columns keep them. */
+.zs-admin .grid:not([class*="grid-cols"]) { grid-template-columns: minmax(0, 1fr); }
