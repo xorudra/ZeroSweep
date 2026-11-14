@@ -34,11 +34,23 @@ export function formatDuration(ms: number | null | undefined): string {
   return `${Math.floor(h / 24)} d ${h % 24} h`;
 }
 
-/** Age of something that already happened: 42_000 → "42 s ago". */
+/** "4 min 5 s" → "4 min", "3 h 10 min" → "3 h", "2 d 5 h" → "2 d": the leading unit of a formatDuration string. */
+function leadingUnit(duration: string): string {
+  return duration.replace(/ \d+ s$/, "").replace(/ \d+ min$/, "").replace(/ \d+ h$/, "");
+}
+
+/** Age of something that already happened: 42_000 → "42 s ago", 245_000 → "4 min 5 s ago". Already ends in "ago". */
 export function formatAge(ms: number | null | undefined): string {
   if (ms === null || ms === undefined || !Number.isFinite(ms)) return DASH;
   if (ms < 5000) return "just now";
   return `${formatDuration(ms)} ago`;
+}
+
+/** formatAge with only the leading unit, for ages measured in minutes or hours where the remainder is noise: 1_260_000 → "21 min ago". */
+export function formatAgeCoarse(ms: number | null | undefined): string {
+  if (ms === null || ms === undefined || !Number.isFinite(ms)) return DASH;
+  if (ms < 5000) return "just now";
+  return `${leadingUnit(formatDuration(ms))} ago`;
 }
 
 /** Relative time to now, in either direction: "5 min ago" / "in 3 h". */
@@ -47,8 +59,7 @@ export function formatRelative(value: string | Date | null | undefined, now: num
   const t = new Date(value).getTime();
   if (!Number.isFinite(t)) return DASH;
   const diff = t - now;
-  // keep the leading unit only: "5 min 0 s" → "5 min", "3 h 10 min" → "3 h", "2 d 5 h" → "2 d"
-  const span = formatDuration(Math.abs(diff)).replace(/ \d+ s$/, "").replace(/ \d+ min$/, "").replace(/ \d+ h$/, "");
+  const span = leadingUnit(formatDuration(Math.abs(diff)));
   if (Math.abs(diff) < 5000) return "just now";
   return diff < 0 ? `${span} ago` : `in ${span}`;
 }

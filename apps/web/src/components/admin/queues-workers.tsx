@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useState } from "react";
 import { ConfirmPanel } from "./confirm-panel";
-import { formatAge, formatCount, humanize } from "./format";
+import { formatAge, formatAgeCoarse, formatCount, humanize } from "./format";
 import { Button, Callout, Card, CardHead, Kpi, Mono, PageTitle, Pill, Src, TableWrap, Tabs, Td, Th } from "./primitives";
 import { EmptyBlock, ForbiddenBlock, Section, Skeleton } from "./states";
 import { workerTone } from "./tones";
@@ -336,15 +336,25 @@ type StatusFilter = "ALL" | WorkerRow["status"];
 const FILTERS: StatusFilter[] = ["ALL", "ONLINE", "STALE", "OFFLINE"];
 /** The API lists at most this many workers (listWorkers → take: 100). */
 const WORKER_LIST_CAP = 100;
+/**
+ * Heartbeat-age limits, mirroring PlatformOverviewService.listWorkers: a
+ * worker writes its database heartbeat every 30 minutes (at once when its
+ * status or job count changes), so it is ONLINE up to 35 minutes, STALE up
+ * to 70 and OFFLINE beyond. The status shown is always the server's verdict;
+ * these only scale the bar and word the footnote, so keep them in step with
+ * that method.
+ */
+const ONLINE_LIMIT_MS = 35 * 60_000;
+const OFFLINE_LIMIT_MS = 70 * 60_000;
 
 function HeartbeatBar({ ageMs, status }: { ageMs: number; status: WorkerRow["status"] }) {
-  // The track is 10 minutes (the OFFLINE threshold); the tick marks the 2-minute ONLINE limit.
-  const pct = Math.min(100, Math.max(2, (ageMs / 600_000) * 100));
+  // The track is the OFFLINE threshold; the tick marks the ONLINE limit.
+  const pct = Math.min(100, Math.max(2, (ageMs / OFFLINE_LIMIT_MS) * 100));
   const fill = status === "ONLINE" ? "bg-zs-ok" : status === "STALE" ? "bg-zs-warn" : "bg-zs-err";
   return (
     <div aria-hidden="true" className="relative mt-1.5 h-1.5 w-[132px] rounded-full bg-zs-line">
       <div className={`h-1.5 rounded-full ${fill}`} style={{ width: `${pct}%` }} />
-      <span className="absolute -top-0.5 h-2.5 w-px bg-zs-muted" style={{ left: "20%" }} />
+      <span className="absolute -top-0.5 h-2.5 w-px bg-zs-muted" style={{ left: `${(ONLINE_LIMIT_MS / OFFLINE_LIMIT_MS) * 100}%` }} />
     </div>
   );
 }
@@ -391,29 +401,30 @@ function WorkersPanel({ state, onRetry }: { state: LoadState<{ items: WorkerRow[
               {rows.length === 0 ? (
                 <div className="px-5 pb-5"><EmptyBlock title={`No ${humanize(filter).toLowerCase()} workers`} /></div>
               ) : (
-                <TableWrap label="Registered workers" minWidth={1000}>
+                <TableWrap label="Registered workers" minWidth={880}>
                   <thead>
-                    <tr><Th>Status</Th><Th>Worker</Th><Th>Type</Th><Th>Version</Th><Th>Capabilities</Th><Th className="text-right">Active jobs</Th><Th>Last heartbeat</Th></tr>
+                    {/* Identity, health and load first; the long capability list last, so a narrow window clips the least important column. */}
+                    <tr><Th>Status</Th><Th>Worker</Th><Th>Last heartbeat</Th><Th className="text-right">Active jobs</Th><Th>Type</Th><Th>Version</Th><Th>Capabilities</Th></tr>
                   </thead>
                   <tbody>
                     {rows.map((w) => (
                       <tr key={w.id}>
                         <Td><Pill tone={workerTone(w.status)}>{humanize(w.status)}</Pill></Td>
-                        <Td>
+                        <Td className="whitespace-nowrap">
                           <Mono className="text-zs-text">{w.workerId}</Mono>
                           <span className="block text-xs text-zs-dim">{w.hostname}</span>
                         </Td>
+                        <Td className="whitespace-nowrap">
+                          <span className="tabular-nums">{formatAgeCoarse(w.heartbeatAgeMs)}</span>
+                          <HeartbeatBar ageMs={w.heartbeatAgeMs} status={w.status} />
+                        </Td>
+                        <Td className="text-right"><Num n={w.activeJobs} /></Td>
                         <Td>{humanize(w.workerType)}</Td>
                         <Td><Mono>{w.version}</Mono></Td>
                         <Td>
                           {Array.isArray(w.capabilities) && w.capabilities.length > 0 ? (
-                            <span className="flex flex-wrap gap-1">{w.capabilities.map((c) => <Pill key={c}>{String(c)}</Pill>)}</span>
+                            <span className="flex min-w-[200px] flex-wrap gap-1">{w.capabilities.map((c) => <Pill key={c}>{String(c)}</Pill>)}</span>
                           ) : "—"}
-                        </Td>
-                        <Td className="text-right"><Num n={w.activeJobs} /></Td>
-                        <Td>
-                          <span className="tabular-nums">{formatAge(w.heartbeatAgeMs)} ago</span>
-                          <HeartbeatBar ageMs={w.heartbeatAgeMs} status={w.status} />
                         </Td>
                       </tr>
                     ))}
@@ -421,8 +432,10 @@ function WorkersPanel({ state, onRetry }: { state: LoadState<{ items: WorkerRow[
                 </TableWrap>
               )}
               <p className="px-5 py-3.5 text-[11px] leading-relaxed text-zs-dim">
-                Status is derived from heartbeat age on the server: Online within 2 minutes, Stale within 10, Offline beyond. A worker is never shown
-                healthy on its own say-so. The tick on each bar is the 2-minute limit and the bar ends at 10 minutes. Ages are as of the last refresh.
+                Status is derived from heartbeat age on the server: Online within 35 minutes, Stale within 70, Offline beyond. Workers write their
+                database heartbeat every 30 minutes, and at once when their status or active-job count changes, so an age under 30 minutes is normal.
+                A worker is never shown healthy on its own say-so. The tick on each bar is the 35-minute limit and the bar ends at 70 minutes. Ages
+                are as of the last refresh.
                 {items.length >= WORKER_LIST_CAP ? ` Showing the ${WORKER_LIST_CAP} most recent heartbeats.` : ""}
               </p>
             </>
