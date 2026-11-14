@@ -37,7 +37,7 @@ export function AuditTrail({
         className="p-5 pb-4"
         id="h-trail"
         title="Audit trail"
-        sub={<>Support access for {orgName ?? <Mono>{shortId(orgId)}…</Mono>}, oldest first, as the API returns it. Ids, times and the request reason only.</>}
+        sub={<>Support access for {orgName ?? <Mono>{shortId(orgId)}…</Mono>}, oldest first, as the API returns it. Times are UTC. Ids, times and the request reason only.</>}
         right={<><Src>GET /platform/audit?organizationId=</Src><Button onClick={trail.reload} disabled={trail.state.status === "loading"}>Refresh</Button></>}
       />
       <Section state={trail.state} bare inset onRetry={trail.reload} loading={<Skeleton className="h-[180px]" />}>
@@ -74,8 +74,8 @@ export function AuditTrail({
                   </EmptyBlock>
                 </div>
               ) : (
-                <TableWrap label="Support access audit trail" minWidth={680}>
-                  <thead><tr><Th>Time (UTC)</Th><Th>Event</Th><Th>Actor</Th><Th>Session</Th><Th>Detail</Th></tr></thead>
+                <TableWrap label="Support access audit trail" minWidth={340}>
+                  <thead><tr><Th>Event</Th><Th>Detail</Th></tr></thead>
                   <tbody>
                     {rows.map((r) => {
                       const md = r.metadata ?? {};
@@ -84,18 +84,17 @@ export function AuditTrail({
                       const until = typeof md.expiresAt === "string" ? md.expiresAt : null;
                       return (
                         <tr key={r.id} className={session && r.resourceId === session.id ? "bg-zs-hover" : undefined}>
-                          <Td><Mono>{formatDateTimeUtc(r.createdAt)}</Mono></Td>
-                          <Td>
+                          <Td className="align-top">
                             <Pill tone={SUPPORT_ACTION_TONE[r.action] ?? "neutral"}>{SUPPORT_ACTION_LABEL[r.action] ?? r.action}</Pill>
                             <Mono className="mt-1 block text-[11px] text-zs-dim">{r.action}</Mono>
+                            <Mono className="mt-0.5 block whitespace-nowrap text-xs">{formatDateTimeUtc(r.createdAt)}</Mono>
                           </Td>
-                          <Td>{r.actorId ? <Mono title={r.actorId}>{shortId(r.actorId)}…</Mono> : "—"}</Td>
-                          <Td>{r.resourceId ? <Mono title={r.resourceId}>{shortId(r.resourceId)}…</Mono> : "—"}</Td>
-                          <Td>
-                            {reason ? <span className="block max-w-[280px] truncate text-zs-text" title={reason}>“{reason}”</span> : null}
+                          <Td className="align-top">
+                            <span className="block text-xs text-zs-dim">by {r.actorId ? <Mono title={r.actorId}>{shortId(r.actorId)}…</Mono> : "—"}</span>
+                            {scope === "ORG" && r.resourceId ? <span className="block text-xs text-zs-dim">session <Mono title={r.resourceId}>{shortId(r.resourceId)}…</Mono></span> : null}
+                            {reason ? <span className="mt-1 block max-w-[200px] truncate text-zs-text" title={reason}>“{reason}”</span> : null}
                             {areas && areas.length > 0 ? <span className="block text-xs text-zs-dim">areas: {areas.join(", ")}</span> : null}
                             {until ? <span className="block text-xs text-zs-dim">window to {formatDateTimeUtc(until)} UTC</span> : null}
-                            {!reason && !areas && !until ? "—" : null}
                           </Td>
                         </tr>
                       );

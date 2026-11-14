@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Chips, OrgCell } from "./commercial-bits";
+import { Chips } from "./commercial-bits";
 import { LIST_CAP } from "./commercial-data";
 import { formatCount, formatDateTimeUtc, formatRelative, shortId } from "./format";
 import { Button, Callout, Card, CardHead, Kpi, Mono, PageTitle, Pill, Src, TableWrap, Td, TextInput, Th } from "./primitives";
@@ -73,7 +73,7 @@ export function SupportScreen() {
               label="Past their window, still open"
               swatch="#57C7FF"
               value={staleOpen !== null ? <span className={staleOpen > 0 ? "text-zs-warn" : undefined}>{formatCount(staleOpen)}</span> : dash}
-              foot={<span>{staleOpen ? "Close each record to match reality" : "Nothing stale"}</span>}
+              foot={<span>{staleOpen === null ? "Not loaded" : staleOpen > 0 ? "Close each record to match reality" : "Nothing stale"}</span>}
             />
             <Kpi label="Sessions loaded" swatch="#6C5CE7" value={items ? formatCount(items.length) : dash} foot={items && items.length >= LIST_CAP ? <span>The API lists the {LIST_CAP} newest</span> : null} />
           </div>
@@ -132,8 +132,8 @@ export function SupportScreen() {
                       return <div className="px-5 pb-5"><EmptyBlock title="No sessions match">Change the filter or the search.</EmptyBlock></div>;
                     }
                     return (
-                      <TableWrap label="Support sessions" minWidth={640}>
-                        <thead><tr><Th>Organization</Th><Th>State</Th><Th>Requested (UTC)</Th><Th>Expires (UTC)</Th></tr></thead>
+                      <TableWrap label="Support sessions" minWidth={460}>
+                        <thead><tr><Th>Organization</Th><Th>State</Th><Th>Expires (UTC)</Th></tr></thead>
                         <tbody>
                           {shown.map(({ s, eff }) => {
                             const open = selected === s.id;
@@ -141,15 +141,14 @@ export function SupportScreen() {
                               <tr key={s.id} className={open ? "bg-zs-hover" : undefined}>
                                 <Td>
                                   <button type="button" aria-pressed={open} onClick={() => setSelected(s.id)} className="block min-h-[40px] w-full text-left">
-                                    <OrgCell name={nameOf(s.organizationId)} id={s.organizationId} />
-                                    <Mono className="text-[11px] text-zs-dim">session {shortId(s.id)}…</Mono>
+                                    <span className="block font-semibold text-zs-text">{nameOf(s.organizationId) ?? `Organization ${shortId(s.organizationId)}…`}</span>
+                                    <Mono className="block text-[11px] text-zs-dim" title={s.id}>session {shortId(s.id)}…</Mono>
                                   </button>
                                 </Td>
                                 <Td>
                                   <Pill tone={sessionTone(eff.state)}>{sessionLabel(eff.state)}</Pill>
                                   {eff.stale ? <span className="mt-1 block text-xs text-zs-dim">stored: {sessionLabel(s.status)}</span> : null}
                                 </Td>
-                                <Td><Mono>{formatDateTimeUtc(s.createdAt)}</Mono></Td>
                                 <Td>
                                   <Mono>{formatDateTimeUtc(s.expiresAt)}</Mono>
                                   <span className="block text-xs text-zs-dim">{formatRelative(s.expiresAt, now)}</span>
@@ -163,7 +162,7 @@ export function SupportScreen() {
                   }}
                 </Section>
                 <p className="px-5 pb-5 pt-3 text-xs leading-relaxed text-zs-dim">
-                  All times are UTC. A session whose time has passed grants nothing, whatever is stored: the API never rewrites it to Expired, so “Expired” here is judged from the
+                  All times are UTC; the request time is in the session’s detail. A session whose time has passed grants nothing, whatever is stored: the API never rewrites it to Expired, so “Expired” here is judged from the
                   expiry time.
                 </p>
               </Card>

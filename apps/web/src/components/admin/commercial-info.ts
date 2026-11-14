@@ -8,6 +8,30 @@ import type { Tone } from "./primitives";
  */
 
 export const PRODUCT_MODES = ["COMMUNITY", "SELF_HOSTED", "SAAS", "ENTERPRISE"] as const;
+
+/** WEB_VAPT → "Web VAPT": a feature key in words, keeping the acronyms upper-case. */
+const ACRONYMS = new Set(["AI", "API", "VAPT", "SAST", "SSO", "PDF", "DOCX"]);
+export function featureLabel(key: string): string {
+  return key
+    .split("_")
+    .filter(Boolean)
+    .map((w, i) => (ACRONYMS.has(w) ? w : i === 0 ? w[0] + w.slice(1).toLowerCase() : w.toLowerCase()))
+    .join(" ");
+}
+
+/** "SAAS" reads "SaaS", not the "Saas" a generic title-caser gives. */
+export function modeLabel(mode: string | null | undefined): string {
+  switch (mode) {
+    case "SAAS": return "SaaS";
+    case "SELF_HOSTED": return "Self-hosted";
+    case "ENTERPRISE": return "Enterprise";
+    case "COMMUNITY": return "Community";
+    case undefined:
+    case null:
+    case "": return "unknown";
+    default: return mode;
+  }
+}
 export const PLAN_STATUSES = ["DRAFT", "ACTIVE", "DEPRECATED", "RETIRED"] as const;
 export const SUBSCRIPTION_STATUSES = ["TRIALING", "ACTIVE", "PAST_DUE", "SUSPENDED", "CANCELLED", "EXPIRED"] as const;
 

@@ -5,7 +5,7 @@ import { AuditNote, Def } from "./commercial-bits";
 import { LIST_CAP, type CommercialData } from "./commercial-data";
 import {
   ENFORCED_QUOTAS, PLAN_STATUSES, PLAN_STATUS_EFFECT, PRODUCT_MODES, QUOTA_DIMENSIONS, QUOTA_ENFORCEMENT_NOTE,
-  formatQuota, planStatusTone, signupPlanCode,
+  featureLabel, formatQuota, modeLabel, planStatusTone, signupPlanCode,
 } from "./commercial-info";
 import { ConfirmPanel } from "./confirm-panel";
 import { formatDate, humanize, shortId } from "./format";
@@ -53,7 +53,7 @@ export function PlansPanel({ data }: { data: CommercialData }) {
       ) : null}
       {signupBlocked && signupCode ? (
         <Callout tone="warn" title="Signup would be refused right now">
-          New signups on this deployment ({humanize(productMode)} mode) are given the <Mono>{signupCode}</Mono> plan,
+          New signups on this deployment ({modeLabel(productMode)} mode) are given the <Mono>{signupCode}</Mono> plan,
           and that plan is not ACTIVE with a version. Until it is, the API rejects every signup.
         </Callout>
       ) : null}
@@ -117,7 +117,13 @@ export function PlansPanel({ data }: { data: CommercialData }) {
               onChanged={(message) => { setNotice(message); data.reload.plans(); }}
             />
           ) : (
-            <Card><EmptyBlock title="No plan selected">Plans appear here once one exists. Choose one from the list, or create the first with “New plan…”.</EmptyBlock></Card>
+            <Card>
+              <EmptyBlock title="No plan selected">
+                {plans && plans.length > 0
+                  ? "Choose a plan from the list to see its quotas, entitlements and operator actions."
+                  : "Plans appear here once one exists. Create the first with “New plan…”."}
+              </EmptyBlock>
+            </Card>
           )}
         </div>
       </div>
@@ -137,7 +143,7 @@ export function PlansPanel({ data }: { data: CommercialData }) {
             <b className="block font-semibold text-zs-text">Signup needs its default plan</b>
             <span className="mt-1 block text-xs leading-relaxed text-zs-dim">
               {signupCode
-                ? <>On this deployment ({humanize(productMode)} mode) new signups get <Mono>{signupCode}</Mono>. While that plan is not ACTIVE, signup stops.</>
+                ? <>On this deployment ({modeLabel(productMode)} mode) new signups get <Mono>{signupCode}</Mono>. While that plan is not ACTIVE, signup stops.</>
                 : "The plan a new signup gets depends on the product mode. While that plan is not ACTIVE, signup stops."}
             </span>
           </li>
@@ -175,7 +181,7 @@ function PlanDetail({
         />
         <div className="mt-3.5 flex flex-wrap gap-1.5">
           <Pill tone={planStatusTone(plan.status)}>{humanize(plan.status)}</Pill>
-          <Pill>{humanize(plan.productMode)}</Pill>
+          <Pill>{modeLabel(plan.productMode)}</Pill>
           {v ? <Pill>v{v.version}</Pill> : null}
         </div>
         {plan.description ? <p className="mt-3 text-[13px] leading-relaxed text-zs-muted">{plan.description}</p> : null}
@@ -237,7 +243,7 @@ function PlanDetail({
               {[...ents].sort((a, b) => Number(b.enabled) - Number(a.enabled) || a.featureKey.localeCompare(b.featureKey)).map((e) => (
                 <li key={e.featureKey} className={e.enabled ? "text-zs-text" : "text-zs-dim"}>
                   <span aria-hidden="true">{e.enabled ? "✓" : "–"}</span>{" "}
-                  {humanize(e.featureKey)}
+                  {featureLabel(e.featureKey)}
                   <span className="sr-only">{e.enabled ? " — on" : " — off"}</span>
                   {e.limit !== null && e.limit !== undefined ? <span className="text-zs-dim"> · limit {e.limit}</span> : null}
                 </li>
@@ -352,7 +358,7 @@ function NewPlanForm({
         </div>
         <Field label="Product mode" hint="The deployment mode this plan is meant for. It is recorded; it does not by itself restrict where the plan can be used.">
           <Select value={mode} onChange={(e) => setMode(e.target.value)}>
-            {PRODUCT_MODES.map((m) => <option key={m} value={m}>{humanize(m)}</option>)}
+            {PRODUCT_MODES.map((m) => <option key={m} value={m}>{modeLabel(m)}</option>)}
           </Select>
         </Field>
         <Field label="Description (optional)" error={touched ? descError : null}>

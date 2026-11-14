@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { BillingPanel } from "./billing-panel";
 import { useCommercialData } from "./commercial-data";
-import { billingLabel } from "./commercial-info";
+import { billingLabel, modeLabel } from "./commercial-info";
 import { FeaturesPanel } from "./features-panel";
-import { formatCount, humanize } from "./format";
+import { formatCount } from "./format";
 import { LicensesPanel } from "./licenses-panel";
 import { PlansPanel } from "./plans-panel";
 import { Button, Callout, Card, Kpi, PageTitle, Pill, Tabs } from "./primitives";
@@ -61,12 +61,12 @@ export function CommercialScreen({ initialTab = "plans" }: { initialTab?: Commer
         <Card><ForbiddenBlock /></Card>
       ) : (
         <div className="grid gap-4">
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(210px,100%),1fr))] gap-4">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(170px,100%),1fr))] gap-4">
             <Kpi
               label="Release"
               swatch="#6C5CE7"
               value={rel ? <span className="break-all text-[24px]">{rel.version}</span> : dash}
-              foot={rel ? <span>{humanize(rel.productMode)} mode</span> : null}
+              foot={rel ? <span>{modeLabel(rel.productMode)} mode</span> : null}
             />
             <Kpi
               label="Billing"

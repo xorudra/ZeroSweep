@@ -171,8 +171,8 @@ export function TextArea({ className, ...rest }: TextareaHTMLAttributes<HTMLText
 /** A label that wraps its control (implicit association), with optional hint and error. */
 export function Field({ label, hint, error, children, className }: { label: string; hint?: ReactNode; error?: string | null; children: ReactNode; className?: string }) {
   return (
-    <div className={cn("grid gap-1.5", className)}>
-      <label className="grid gap-1.5">
+    <div className={cn("grid content-start gap-1.5", className)}>
+      <label className="grid content-start gap-1.5">
         <span className="text-xs font-semibold text-zs-muted">{label}</span>
         {children}
       </label>
