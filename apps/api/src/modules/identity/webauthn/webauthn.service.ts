@@ -111,7 +111,15 @@ export class WebAuthnService {
     const record = await this.prisma.authChallenge.findUnique({ where: { tokenHash: sha256Hex(challenge) } });
     if (!record || record.userId !== userId || record.type !== type || record.consumedAt) return null;
     if (new Date(record.expiresAt as Date).getTime() < Date.now()) return null;
-    await this.prisma.authChallenge.update({ where: { id: record.id }, data: { consumedAt: new Date(), attempts: (record.attempts as number) + 1 } });
+    // Atomic consumption claim (mirrors the MFA CAS in auth-flow.service):
+    // two concurrent requests presenting the same challenge can no longer
+    // both pass the checks above against a stale snapshot — only the one
+    // whose conditional update lands first proceeds.
+    const claim = await this.prisma.authChallenge.updateMany({
+      where: { id: record.id, consumedAt: null },
+      data: { consumedAt: new Date(), attempts: { increment: 1 } },
+    });
+    if (claim.count !== 1) return null;
     return record;
   }
 }

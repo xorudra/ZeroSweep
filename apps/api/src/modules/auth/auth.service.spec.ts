@@ -1,4 +1,4 @@
-import { ForbiddenException, HttpException } from "@nestjs/common";
+import { ForbiddenException, HttpException, UnauthorizedException } from "@nestjs/common";
 import { AuthService } from "./auth.service";
 
 const VALID = {
@@ -78,6 +78,22 @@ describe("AuthService registration rate limit keying (A10)", () => {
     // A10 fix every hosted caller collapsed into the shared edge IP, so
     // this call would have been refused too.
     await expect(svc.register({ ...VALID, email: "other@example.com" }, "203.0.113.9")).resolves.toBeDefined();
+  }, 60_000);
+});
+
+describe("AuthService login email-only failure bucket (zs-login-bucket-ip-keyed)", () => {
+  it("blocks an account after 25 failures spread across rotating IPs, without touching other accounts", async () => {
+    const { svc } = makeService();
+    const creds = { email: "bucket-victim@example.com", password: "wrong-password" };
+    // Each attempt comes from a FRESH ip, so the email|ip pair bucket
+    // (10/15 min) never trips — only the email-only bucket can stop this.
+    for (let i = 0; i < 25; i++) {
+      await expect(svc.login(creds, `198.51.100.${i + 1}`)).rejects.toBeInstanceOf(UnauthorizedException);
+    }
+    await expect(svc.login(creds, "203.0.113.200")).rejects.toBeInstanceOf(HttpException);
+    await expect(svc.login(creds, "203.0.113.200")).rejects.toMatchObject({ status: 429 });
+    // A different account still has its own budget.
+    await expect(svc.login({ email: "bucket-other@example.com", password: "wrong-password" }, "203.0.113.200")).rejects.toBeInstanceOf(UnauthorizedException);
   }, 60_000);
 });
 

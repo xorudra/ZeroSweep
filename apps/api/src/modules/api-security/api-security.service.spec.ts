@@ -164,6 +164,23 @@ describe("ApiSecurityService — guarded imports (§69/§74)", () => {
     expect(summary.warnings.join(" ")).toMatch(/external/i);
   });
 
+  it("refuses spec locations that are internal or out of scope (zs-schemathesis-location-ssrf)", async () => {
+    const { service, db } = makeService();
+    await expect(service.importOpenApi(user, {
+      targetId: "t-1", content: FIXTURE_OPENAPI_JSON, location: "http://169.254.169.254/latest/meta-data/",
+    })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.importOpenApi(user, {
+      targetId: "t-1", content: FIXTURE_OPENAPI_JSON, location: "https://evil.example.org/openapi.json",
+    })).rejects.toBeInstanceOf(BadRequestException);
+    expect(db.specifications).toHaveLength(0);
+    const ok = await service.importOpenApi(user, {
+      targetId: "t-1", content: FIXTURE_OPENAPI_JSON, location: "https://api.example.com/v1/openapi.json",
+    });
+    expect(ok.specificationId).toBeDefined();
+    expect(db.specifications).toHaveLength(1);
+    expect(db.specifications[0]!.location).toBe("https://api.example.com/v1/openapi.json");
+  });
+
   it("Postman environment secrets become reference NAMES — values never persist", async () => {
     const { service, db } = makeService();
     const summary = await service.importPostman(user, {

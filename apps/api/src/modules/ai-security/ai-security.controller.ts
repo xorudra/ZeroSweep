@@ -359,15 +359,14 @@ export class AiSecurityController {
       hasApproval: z.boolean().optional(),
       authorizationValid: z.boolean().optional(),
     }), body ?? {});
-    // NOTE: hasApproval / authorizationValid flags from the client are
-    // never trusted on their own for RESTRICTED actions — the planner
-    // workflow passes them internally after a recorded human approval.
-    // Direct API callers get the default (false) treatment unless the
-    // flags are set AND the gateway's own checks pass; the audit log
-    // records every call either way (§133).
+    // hasApproval / authorizationValid are NEVER taken from the client
+    // on the REST path (zs-ai-approval-flags-client): true values may
+    // only originate from the planner's internal workflow after a
+    // recorded, SoD-checked approval. The body fields are still parsed
+    // for compatibility and deliberately ignored here (§133).
     return this.gateway.callTool(user, ws.id, name, parsed.args ?? {}, {
-      hasApproval: parsed.hasApproval ?? false,
-      authorizationValid: parsed.authorizationValid ?? false,
+      hasApproval: false,
+      authorizationValid: false,
     });
   }
 

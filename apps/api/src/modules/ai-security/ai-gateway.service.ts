@@ -67,6 +67,31 @@ export class AiGatewayService {
     return n;
   }
 
+  /** Owning workspace of an SBOM subject, via the component's binding
+   *  relation: snapshot → repository, image/build/binary carry their
+   *  own workspaceId. Null when the binding cannot be resolved. */
+  private async sbomOwnerWorkspace(component: Record<string, unknown>): Promise<string | null> {
+    if (component.snapshotId) {
+      const snap = await this.prisma.sourceSnapshot.findFirst({ where: { id: component.snapshotId as string } });
+      if (!snap) return null;
+      const repo = await this.prisma.sourceRepository.findFirst({ where: { id: snap.repositoryId } });
+      return repo?.workspaceId ?? null;
+    }
+    if (component.imageId) {
+      const image = await this.prisma.containerImage.findFirst({ where: { id: component.imageId as string } });
+      return image?.workspaceId ?? null;
+    }
+    if (component.buildId) {
+      const build = await this.prisma.mobileBuild.findFirst({ where: { id: component.buildId as string } });
+      return build?.workspaceId ?? null;
+    }
+    if (component.binaryArtifactId) {
+      const artifact = await this.prisma.binaryArtifact.findFirst({ where: { id: component.binaryArtifactId as string } });
+      return artifact?.workspaceId ?? null;
+    }
+    return null;
+  }
+
   async callTool(user: RequestUser, workspaceId: string, name: string, args: Record<string, unknown> = {}, opts: {
     hasApproval?: boolean;
     authorizationValid?: boolean;
@@ -175,6 +200,12 @@ export class AiGatewayService {
           take: 100,
         });
         if (rows.length === 0) return { components: [], note: "INSUFFICIENT_DATA: no SBOM components stored for this subject" };
+        // SoftwareComponent has no workspaceId column (zs-ai-getsbom-
+        // cross-tenant): ownership lives on the binding relations, so
+        // resolve the subject's owning workspace and treat a foreign
+        // subject exactly like an unknown one (§12/§105).
+        const ownerWorkspaceId = await this.sbomOwnerWorkspace(rows[0] as Record<string, unknown>);
+        if (ownerWorkspaceId !== workspaceId) return { components: [], note: "INSUFFICIENT_DATA: no SBOM components stored for this subject" };
         return { components: (rows as Record<string, unknown>[]).map((r) => ({ name: r.name, version: r.version ?? null, ecosystem: r.ecosystem, purl: r.purl })) };
       }
       case "getCveIntel": {

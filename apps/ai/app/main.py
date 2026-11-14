@@ -15,7 +15,7 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from .config import settings
-from .copilot import build_prompt, copilot_status, get_provider, llm_connected, redact_for_ai
+from .copilot import build_prompt, copilot_status, get_provider, live_provider_configured, llm_connected, redact_for_ai
 from .logging_config import get_logger
 
 logger = get_logger()
@@ -89,10 +89,12 @@ async def generate(req: GenerateRequest, request: Request, x_service_key: str | 
     # The endpoint is reachable on the public internet wherever the
     # service is hosted, and it spends live provider quota: when a
     # service key is configured it is required, no exceptions; when
-    # none is configured the endpoint fails closed outside
-    # development/test (an unset key is local development only).
+    # none is configured the endpoint fails closed outside explicit
+    # development/test, and whenever a live provider is configured —
+    # a live provider key must never be spendable unauthenticated,
+    # whatever the environment label says.
     if not settings.service_key:
-        if settings.environment not in ("development", "test"):
+        if live_provider_configured() or settings.environment not in ("development", "test"):
             raise HTTPException(status_code=503, detail="service key not configured")
     elif not x_service_key or not secrets.compare_digest(x_service_key, settings.service_key):
         raise HTTPException(status_code=401, detail="service key required")

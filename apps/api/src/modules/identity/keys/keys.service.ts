@@ -113,6 +113,13 @@ export class KeysService {
 
   async rotateApiKey(user: RequestUser, id: string) {
     const key = await this.ownApiKey(user, id);
+    // USER keys are personal (zs-api-key-rotation-plaintext): rotation
+    // returns the replacement plaintext, so only the owning user may
+    // rotate one. Privileged roles keep revoke (revokeApiKey) as the
+    // availability control but must never receive another user's key.
+    if (key.ownerKind === "USER" && key.ownerId !== user.id) {
+      throw new NotFoundException("API key not found");
+    }
     const generated = generateApiKey();
     // Create replacement first (overlap window §81), then revoke the old key.
     const replacement = await this.prisma.apiKey.create({

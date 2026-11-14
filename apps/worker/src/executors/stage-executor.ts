@@ -1,6 +1,7 @@
+import { lookup } from "node:dns/promises";
 import {
   ALL_DIRECTORY_SLUGS, API_SLUGS, BINARY_SLUGS, CLOUD_NATIVE_SLUGS, CLOUD_SEC_SLUGS, CODE_SLUGS, DIRECTORY_SLUGS, MOBILE_DYNAMIC_SLUGS, MOBILE_SLUGS, MOBILE_STATIC_SLUGS, NETWORK_SLUGS, NmapAdapter, NucleiAdapter, PRIVILEGED_CLOUD_SLUGS, PROXY_SLUGS, RECON_SLUGS, VULN_SCANNER_SLUGS, VULN_SLUGS, WEB_DISCOVERY_SLUGS, WIRELESS_SLUGS, WIRELESS_TOOL_STAGES, ScopeMatcher, ToolRegistry,
-  activeKillSwitch, approvedNseIdsForProfile, approvedReviewIdsForProfile, evaluateToolPolicy, isKubernetesConnector, isScannerConnectorAdapter, isSonarQubeAdapter, isVulnScannerAdapter, resolveSemgrepPacks, type AuthorizationContext, type KillSwitchContext, type KillSwitchRecord,
+  activeKillSwitch, approvedNseIdsForProfile, approvedReviewIdsForProfile, assertResolvedAddressesSafe, blockedTargetReason, evaluateToolPolicy, isKubernetesConnector, isScannerConnectorAdapter, isSonarQubeAdapter, isVulnScannerAdapter, resolveSemgrepPacks, type AuthorizationContext, type KillSwitchContext, type KillSwitchRecord,
 } from "@zerosweep/security-sdk";
 import type { ScopeRules } from "@zerosweep/validation";
 import {
@@ -238,11 +239,65 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  *  worker simply does not hold LOCAL_LAYER2_ACCESS or PACKET_CAPTURE. */
 export interface StageExecutorOptions {
   workerCapabilities?: string[];
+  /** DNS resolver for the pre-execution resolved-address check
+   *  (audit zs-worker-dns-ssrf). Defaults to dns.lookup({all:true});
+   *  tests inject a deterministic resolver. */
+  resolveHost?: (host: string) => Promise<string[]>;
+}
+
+/** Host portion of a stage input value: a bare host, a host:port pair,
+ *  a URL, or a bracketed IPv6 literal. */
+function hostOfStageInput(value: string): string | null {
+  const v = value.trim().toLowerCase();
+  if (!v) return null;
+  if (v.includes("://")) {
+    try { return new URL(v).hostname.toLowerCase() || null; } catch { return null; }
+  }
+  const host = v.split("/")[0]!;
+  if (host.startsWith("[")) {
+    const end = host.indexOf("]");
+    return end > 0 ? host.slice(1, end) : host;
+  }
+  const parts = host.split(":");
+  return parts.length === 2 ? parts[0]! : host; // multi-colon = bare IPv6, kept whole
+}
+
+/** Every host a network stage may contact: the target plus the hosts of
+ *  the persisted discovery inputs (hosts, URLs, TLS services, spec URLs). */
+export function collectStageHosts(ctx: ExecutionContextRecord): string[] {
+  const hosts = new Set<string>();
+  const add = (value?: string) => {
+    if (!value) return;
+    const host = hostOfStageInput(value);
+    if (host) hosts.add(host);
+  };
+  add(ctx.targetHost);
+  for (const h of ctx.stageInputs?.hosts ?? []) add(h);
+  for (const u of ctx.stageInputs?.urls ?? []) add(u);
+  for (const s of ctx.stageInputs?.services ?? []) add(s);
+  for (const u of ctx.stageInputs?.specUrls ?? []) add(u);
+  return [...hosts];
+}
+
+/** Audit zs-schemathesis-location-ssrf: a persisted spec location may
+ *  become config.schemaUrl (fetched by the worker) ONLY when it parses
+ *  as http/https, is allowed by the scan's scope, and its hostname has
+ *  no blocked-address classification. Anything else (internal URLs,
+ *  out-of-scope hosts, object-storage artifact refs, other schemes)
+ *  is refused — the adapter then reports its missing-schema error. */
+export function isAllowedSchemaUrl(raw: string, scopeRules: ScopeRules): boolean {
+  let u: URL;
+  try { u = new URL(raw); } catch { return false; }
+  if (u.protocol !== "http:" && u.protocol !== "https:") return false;
+  if (u.username || u.password) return false;
+  if (blockedTargetReason(u.hostname)) return false;
+  return new ScopeMatcher(scopeRules).isUrlAllowed(raw);
 }
 
 export class StageExecutor {
   private readonly objectStore: ObjectStore;
   private readonly workerCapabilities: string[];
+  private readonly resolveHost: (host: string) => Promise<string[]>;
 
   constructor(
     private readonly registry: ToolRegistry,
@@ -255,6 +310,33 @@ export class StageExecutor {
     // labelled in-memory store (tests / local dev without infra).
     this.objectStore = objectStore ?? S3ObjectStore.fromEnv() ?? new InMemoryObjectStore();
     this.workerCapabilities = options.workerCapabilities ?? [];
+    this.resolveHost = options.resolveHost
+      ?? (async (host) => (await lookup(host, { all: true })).map((r) => r.address));
+  }
+
+  /** DNS-rebinding / SSRF gate (audit zs-worker-dns-ssrf): hostname
+   *  string screening is not enough — adapters like httpx resolve DNS
+   *  themselves, so EVERY stage host is resolved HERE, immediately
+   *  before execution, and all resolved addresses must pass
+   *  assertResolvedAddressesSafe (mirrors validation-runner's
+   *  revalidateScope). A host that does not resolve is skipped: no
+   *  connection can be made to it, and the adapter fails honestly.
+   *  Literal IPs skip DNS but not the check. */
+  private async assertStageHostsResolveSafe(ctx: ExecutionContextRecord): Promise<void> {
+    for (const host of collectStageHosts(ctx)) {
+      let resolvedIps: string[];
+      if (/^[0-9.]+$/.test(host) || host.includes(":")) {
+        resolvedIps = [host];
+      } else {
+        try {
+          resolvedIps = await this.resolveHost(host);
+        } catch {
+          continue;
+        }
+        if (resolvedIps.length === 0) continue;
+      }
+      assertResolvedAddressesSafe(resolvedIps);
+    }
   }
 
   async run(job: StageJobData): Promise<StageExecutionOutcome> {
@@ -535,6 +617,21 @@ export class StageExecutor {
         return { status: "DENIED", reasonCode: "TARGET_OUT_OF_SCOPE" };
       }
 
+      // Resolved-address SSRF check (audit zs-worker-dns-ssrf): before
+      // any network adapter runs, resolve ALL stage hosts and deny as
+      // a scope violation if any resolves to a private / loopback /
+      // link-local / reserved address — a verified target whose DNS
+      // points inward must never turn the worker into an internal probe.
+      if (ctx.networkCapable) {
+        try {
+          await this.assertStageHostsResolveSafe(ctx);
+        } catch (err) {
+          await emit("scope.violation", { stageId: ctx.stageId, reasonCode: "TARGET_OUT_OF_SCOPE" });
+          await this.failExecution(ctx, "SCOPE", err instanceof Error ? err.message : "A stage host resolved to a blocked address");
+          return { status: "DENIED", reasonCode: "TARGET_OUT_OF_SCOPE" };
+        }
+      }
+
       // --- Adapter lifecycle ---
       await this.store.updateExecution(ctx.executionId, { status: "RUNNING", startedAt: new Date() });
       ctx.status = "RUNNING";
@@ -588,8 +685,14 @@ export class StageExecutor {
       // location Schemathesis tests against and the imported operations
       // its policy filter partitions. allowStateChanging is NEVER set
       // here: the baseline cannot execute state-changing operations.
-      if (declared.has("schemaUrl") && (ctx.stageInputs?.specUrls?.length ?? 0) > 0) {
-        config.schemaUrl = ctx.stageInputs!.specUrls![0];
+      if (declared.has("schemaUrl")) {
+        // Audit zs-schemathesis-location-ssrf: only a spec location
+        // that is http/https, in scope, and free of blocked-address
+        // classifications may be fetched by the worker. An invalid
+        // location is skipped (never assigned), so the adapter
+        // refuses honestly instead of fetching an internal URL.
+        const schemaUrl = (ctx.stageInputs?.specUrls ?? []).find((u) => isAllowedSchemaUrl(u, ctx.scopeRules));
+        if (schemaUrl) config.schemaUrl = schemaUrl;
       }
       if (declared.has("operations") && (ctx.stageInputs?.operations?.length ?? 0) > 0) {
         config.operations = ctx.stageInputs!.operations;

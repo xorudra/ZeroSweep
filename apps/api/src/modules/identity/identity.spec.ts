@@ -843,3 +843,88 @@ describe("audit remediation regressions (2026-10-16)", () => {
     })).rejects.toThrow(/ENDPOINT_NOT_HTTPS/);
   });
 });
+
+describe("role rank ceiling (audit zs-governance-role-rank / zs-invitation-role-verbatim)", () => {
+  it("an ADMIN cannot demote the OWNER, promote to OWNER, or use a bogus role", async () => {
+    const w = makeWorld();
+    await seedOrg("org-a");
+    const owner = await seedUser("org-a", "owner@example.com", "OWNER");
+    const admin = await seedUser("org-a", "admin@example.com", "ADMIN");
+    const member = await seedUser("org-a", "member@example.com", "MEMBER");
+    const asAdmin = asUser(admin.id, admin.email, "org-a", "ADMIN");
+    await expect(w.governance.setMembershipRole(asAdmin, owner.id, "VIEWER")).rejects.toThrow(/owner/i);
+    await expect(w.governance.setMembershipRole(asAdmin, admin.id, "OWNER")).rejects.toThrow(/above your own rank/);
+    await expect(w.governance.setMembershipRole(asAdmin, member.id, "SUPERUSER")).rejects.toThrow(/Invalid role/);
+    // At-or-below own rank still works.
+    await w.governance.setMembershipRole(asAdmin, member.id, "ANALYST");
+    expect(db.membership.rows.find((m) => m.userId === member.id)!.role).toBe("ANALYST");
+    expect(db.membership.rows.find((m) => m.userId === owner.id)!.role).toBe("OWNER");
+  });
+
+  it("the last ACTIVE OWNER cannot be demoted even by an owner; a second owner unlocks it", async () => {
+    const w = makeWorld();
+    await seedOrg("org-a");
+    const owner = await seedUser("org-a", "owner@example.com", "OWNER");
+    const other = await seedUser("org-a", "other@example.com", "MEMBER");
+    const asOwner = asUser(owner.id, owner.email, "org-a", "OWNER");
+    await expect(w.governance.setMembershipRole(asOwner, owner.id, "VIEWER")).rejects.toThrow(/last active owner/);
+    await w.governance.setMembershipRole(asOwner, other.id, "OWNER");
+    await w.governance.setMembershipRole(asOwner, owner.id, "VIEWER");
+    expect(db.membership.rows.find((m) => m.userId === owner.id)!.role).toBe("VIEWER");
+  });
+
+  it("an ADMIN cannot invite as OWNER or with a bogus role; OWNER can invite as OWNER", async () => {
+    const w = makeWorld();
+    await seedOrg("org-a");
+    const owner = await seedUser("org-a", "owner@example.com", "OWNER");
+    const admin = await seedUser("org-a", "admin@example.com", "ADMIN");
+    const asAdmin = asUser(admin.id, admin.email, "org-a", "ADMIN");
+    await expect(w.governance.createInvitation(asAdmin, { email: "alt@example.com", role: "OWNER" })).rejects.toThrow(/above your own rank/);
+    await expect(w.governance.createInvitation(asAdmin, { email: "alt@example.com", role: "SUPERUSER" })).rejects.toThrow(/Invalid role/);
+    const okInvite = await w.governance.createInvitation(asAdmin, { email: "analyst@example.com", role: "ANALYST" }) as { role: string };
+    expect(okInvite.role).toBe("ANALYST");
+    const ownerInvite = await w.governance.createInvitation(asUser(owner.id, owner.email, "org-a", "OWNER"), { email: "co-owner@example.com", role: "OWNER" }) as { role: string };
+    expect(ownerInvite.role).toBe("OWNER");
+  });
+
+  it("access review cannot revoke the OWNER via a non-owner, nor the last owner at all", async () => {
+    const w = makeWorld();
+    await seedOrg("org-a");
+    const owner = await seedUser("org-a", "owner@example.com", "OWNER");
+    const admin = await seedUser("org-a", "admin@example.com", "ADMIN");
+    const asOwner = asUser(owner.id, owner.email, "org-a", "OWNER");
+    const review = await w.governance.createAccessReview(asOwner, { title: "Q1" }) as { id: string };
+    const { items } = await w.governance.getAccessReview(asOwner, review.id) as { items: { id: string; subjectType: string; subjectId: string }[] };
+    const ownerMembership = db.membership.rows.find((m) => m.userId === owner.id)!;
+    const ownerItem = items.find((i) => i.subjectType === "MEMBERSHIP" && i.subjectId === ownerMembership.id)!;
+    await expect(w.governance.decideAccessReviewItem(asUser(admin.id, admin.email, "org-a", "ADMIN"), review.id, ownerItem.id, "REVOKE")).rejects.toThrow(/owner/i);
+    await expect(w.governance.decideAccessReviewItem(asOwner, review.id, ownerItem.id, "REVOKE")).rejects.toThrow(/last active owner/);
+    await expect(w.governance.decideAccessReviewItem(asOwner, review.id, ownerItem.id, "CHANGE_ROLE", "SUPERUSER")).rejects.toThrow(/Invalid role/);
+    expect(db.membership.rows.find((m) => m.id === ownerMembership.id)!.status).toBe("ACTIVE");
+  });
+});
+
+describe("personal API key rotation (audit zs-api-key-rotation-plaintext)", () => {
+  it("a privileged admin cannot rotate another user's USER key (no plaintext, old key untouched) but may revoke it; the owner can rotate", async () => {
+    const w = makeWorld();
+    await seedOrg("org-a");
+    const owner = await seedUser("org-a", "key-owner@example.com", "MEMBER");
+    const admin = await seedUser("org-a", "key-admin@example.com", "ADMIN");
+    const ownerCtx = asUser(owner.id, owner.email, "org-a", "MEMBER");
+    const adminCtx = asUser(admin.id, admin.email, "org-a", "ADMIN");
+    const created = await w.keys.createPersonalApiKey(ownerCtx, { name: "mine", scopes: ["findings:read"] }) as { id: string; plaintext: string };
+    // Admin rotation is refused and must NOT revoke the victim's key.
+    await expect(w.keys.rotateApiKey(adminCtx, created.id)).rejects.toThrow(/not found/i);
+    const stillValid = await w.keys.authenticateApiKey(created.plaintext, "findings:read");
+    expect(stillValid.ok).toBe(true);
+    // The owner rotates their own key and receives the replacement.
+    const rotated = await w.keys.rotateApiKey(ownerCtx, created.id) as { plaintext: string };
+    expect(rotated.plaintext).toBeTruthy();
+    expect(rotated.plaintext).not.toBe(created.plaintext);
+    // A second personal key: privileged revoke still works.
+    const second = await w.keys.createPersonalApiKey(ownerCtx, { name: "mine2", scopes: ["findings:read"] }) as { id: string; plaintext: string };
+    await w.keys.revokeApiKey(adminCtx, second.id);
+    const afterRevoke = await w.keys.authenticateApiKey(second.plaintext, "findings:read");
+    expect(afterRevoke.ok).toBe(false);
+  });
+});

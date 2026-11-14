@@ -2,7 +2,7 @@ import { BadRequestException, Inject, Injectable, NotFoundException } from "@nes
 import {
   ApiOperationPolicyEngine, GraphqlSchemaImporter, InsomniaImporter, JwtToolAdapter,
   OpenApiImporter, PostmanCollectionImporter, ScopeMatcher, SpecImportError,
-  isSecretLikeKey, parsePostmanEnvironment,
+  blockedTargetReason, isSecretLikeKey, parsePostmanEnvironment,
   type ApiImportResult,
 } from "@zerosweep/security-sdk";
 import { scopeRulesSchema, type ScopeRules } from "@zerosweep/validation";
@@ -38,6 +38,17 @@ const API_VULN_CLASSES = [
   "JWT_SENSITIVE_CLAIMS", "JWT_ISSUER_AUDIENCE_MISMATCH", "EXPOSED_API_DOCUMENTATION",
   "EXPOSED_DEBUG_ENDPOINT", "API_RESPONSE_CONFORMANCE", "API_SERVER_ERROR",
 ];
+
+/** Audit zs-schemathesis-location-ssrf: the import-time counterpart of
+ *  the worker's schemaUrl check — same three conditions. */
+function isSafeSpecLocation(raw: string, matcher: ScopeMatcher): boolean {
+  let u: URL;
+  try { u = new URL(raw); } catch { return false; }
+  if (u.protocol !== "http:" && u.protocol !== "https:") return false;
+  if (u.username || u.password) return false;
+  if (blockedTargetReason(u.hostname)) return false;
+  return matcher.isUrlAllowed(raw);
+}
 
 function hostOf(value: string): string {
   try { if (value.includes("://")) return new URL(value).hostname.toLowerCase(); } catch { /* fall through */ }
@@ -156,6 +167,15 @@ export class ApiSecurityService {
     const workspace = await resolveWorkspace(this.prisma, user);
     const target = await assertTargetInOrg(this.prisma, user, targetId);
     const matcher = await this.scopeMatcherFor(targetId, target.value as string);
+    // Audit zs-schemathesis-location-ssrf: a supplied spec location is
+    // later fetched by the worker as schemaUrl, so it is validated at
+    // import — http/https only, in scope, and no blocked-address
+    // hostname. An invalid location refuses the import rather than
+    // being persisted verbatim.
+    const persistedLocation = location ?? result.specification.location;
+    if (persistedLocation && !isSafeSpecLocation(persistedLocation, matcher)) {
+      throw new BadRequestException("Specification location must be an http/https URL inside the target scope and must not point at a blocked address");
+    }
     const checksum = result.specification.checksum;
     const targetHost = hostOf(target.value as string);
     const primaryAsset = await this.resolveAsset(workspace.id, targetId, targetHost);
@@ -165,7 +185,7 @@ export class ApiSecurityService {
         workspaceId: workspace.id, targetId, assetId: primaryAsset.id,
         kind: result.specification.kind, version: result.specification.version,
         source: result.specification.source,
-        location: location ?? result.specification.location,
+        location: persistedLocation,
         checksum, artifactRef: `api-specs/${workspace.id}/${checksum}`,
         operationCount: result.specification.operationCount, parsedStatus: "PARSED",
       },

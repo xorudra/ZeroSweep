@@ -1,8 +1,9 @@
-import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import * as bcrypt from "bcryptjs";
 import {
   DEFAULT_PASSWORD_POLICY, emailDomain, evaluatePassword, normalizeEmail, randomToken, sha256Hex,
 } from "@zerosweep/security-sdk";
+import { ROLES } from "@zerosweep/types";
 import { PRISMA, type PrismaClientLike } from "../../../prisma/prisma.module";
 import { AuditService } from "../../audit/audit.service";
 import type { RequestUser } from "../../../common/decorators/auth.decorators";
@@ -14,6 +15,21 @@ import type { RequestUser } from "../../../common/decorators/auth.decorators";
  * privileged-access report. Policy enforcement lives here in services —
  * never only in the UI (§99).
  */
+/** Role rank: ROLES in @zerosweep/types is declared in descending
+ *  privilege order (OWNER > ADMIN > SECURITY_ADMIN > SECURITY_ENGINEER >
+ *  MEMBER > ANALYST > VIEWER > client-portal roles), so a lower index is
+ *  a higher rank. Unknown roles rank below everything. */
+const roleRank = (role: string): number => {
+  const i = (ROLES as readonly string[]).indexOf(role);
+  return i === -1 ? Number.MAX_SAFE_INTEGER : i;
+};
+
+function assertValidRole(role: unknown): asserts role is string {
+  if (typeof role !== "string" || !(ROLES as readonly string[]).includes(role)) {
+    throw new BadRequestException("Invalid role");
+  }
+}
+
 @Injectable()
 export class GovernanceService {
   constructor(
@@ -57,9 +73,36 @@ export class GovernanceService {
     return out;
   }
 
+  /** Rank ceiling for membership changes (audit zs-governance-role-rank):
+   *  only an OWNER may change an OWNER membership; nobody may grant a
+   *  role above their own rank; the last ACTIVE OWNER can never be
+   *  demoted or removed. `newRole === null` means removal (revoke /
+   *  disable via access review). */
+  private async assertMembershipChangeAllowed(
+    user: RequestUser,
+    membership: { id: unknown; organizationId: unknown; role: unknown; status: unknown },
+    newRole: string | null,
+  ) {
+    const targetRole = membership.role as string;
+    if (targetRole === "OWNER" && user.role !== "OWNER") {
+      throw new ForbiddenException("Only an owner can change an owner's membership");
+    }
+    if (newRole !== null && roleRank(newRole) < roleRank(user.role)) {
+      throw new ForbiddenException("Cannot grant a role above your own rank");
+    }
+    if (targetRole === "OWNER" && membership.status === "ACTIVE" && newRole !== "OWNER") {
+      const otherOwners = await this.prisma.membership.count({
+        where: { organizationId: membership.organizationId as string, role: "OWNER", status: "ACTIVE", id: { not: membership.id as string } },
+      });
+      if (otherOwners === 0) throw new ForbiddenException("Cannot remove the last active owner");
+    }
+  }
+
   async setMembershipRole(user: RequestUser, targetUserId: string, role: string) {
+    assertValidRole(role);
     const membership = await this.prisma.membership.findFirst({ where: { userId: targetUserId, organizationId: user.organizationId } });
     if (!membership) throw new NotFoundException("Membership not found");
+    await this.assertMembershipChangeAllowed(user, membership, role);
     const previousRole = membership.role as string;
     const updated = await this.prisma.membership.update({ where: { id: membership.id }, data: { role: role as never } });
     // A role change revokes the target's org sessions (same pattern as
@@ -185,11 +228,19 @@ export class GovernanceService {
     const email = String(body.email ?? "");
     const normalized = normalizeEmail(email);
     if (!normalized.includes("@")) throw new BadRequestException("A valid email is required");
+    // Audit zs-invitation-role-verbatim: the role must be a real enum
+    // value and may not exceed the inviter's own rank (only an OWNER
+    // may invite as OWNER).
+    const role = (body.role as string | undefined) ?? "VIEWER";
+    assertValidRole(role);
+    if (roleRank(role) < roleRank(user.role)) {
+      throw new ForbiddenException("Cannot invite with a role above your own rank");
+    }
     const token = randomToken(32);
     const invitation = await this.prisma.organizationInvitation.create({
       data: {
         organizationId: user.organizationId, email, normalizedEmail: normalized,
-        role: ((body.role as string) ?? "VIEWER") as never, workspaceIds: (body.workspaceIds as string[]) ?? null,
+        role: role as never, workspaceIds: (body.workspaceIds as string[]) ?? null,
         tokenHash: sha256Hex(token), status: "PENDING", invitedBy: user.id,
         expiresAt: new Date(Date.now() + 7 * 24 * 3600_000),
       },
@@ -207,6 +258,9 @@ export class GovernanceService {
       await this.prisma.organizationInvitation.update({ where: { id: invitation.id }, data: { status: "EXPIRED" } });
       throw new BadRequestException("Invitation has expired");
     }
+    // Re-validate the stored role: invitations written before the
+    // creation-side rank cap must not mint a membership at a bogus role.
+    assertValidRole(invitation.role);
     let user = await this.prisma.user.findUnique({ where: { normalizedEmail: invitation.normalizedEmail } });
     if (!user) {
       // Age gate (DPDP): creating an account requires an explicit 18+
@@ -281,6 +335,9 @@ export class GovernanceService {
       if (item.subjectType === "MEMBERSHIP") {
         const membership = await this.prisma.membership.findUnique({ where: { id: item.subjectId } });
         if (membership) {
+          // Same rank rules as setMembershipRole (audit
+          // zs-governance-role-rank): removal counts as an owner change.
+          await this.assertMembershipChangeAllowed(user, membership, null);
           await this.prisma.membership.update({ where: { id: item.subjectId }, data: { status: decision === "REVOKE" ? "REVOKED" : "SUSPENDED" } });
           await this.prisma.userSession.updateMany({ where: { userId: membership.userId, revokedAt: null }, data: { revokedAt: new Date() } });
         }
@@ -290,7 +347,9 @@ export class GovernanceService {
     }
     if (decision === "CHANGE_ROLE") {
       if (item.subjectType !== "MEMBERSHIP" || !newRole) throw new BadRequestException("CHANGE_ROLE requires a membership item and a new role");
+      assertValidRole(newRole);
       const membership = await this.prisma.membership.findUnique({ where: { id: item.subjectId } });
+      if (membership) await this.assertMembershipChangeAllowed(user, membership, newRole);
       const previousRole = membership?.role as string | undefined;
       await this.prisma.membership.update({ where: { id: item.subjectId }, data: { role: newRole as never } });
       if (membership && previousRole !== newRole) {

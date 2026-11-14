@@ -9,6 +9,7 @@ import { AiGatewayService } from "./ai-gateway.service";
 import { AiPlannerService } from "./ai-planner.service";
 import { AiAgentsService } from "./ai-agents.service";
 import { AiV2PlatformService } from "./ai-v2-platform.service";
+import { AiSecurityController } from "./ai-security.controller";
 import { AuditService } from "../audit/audit.service";
 import type { RequestUser } from "../../common/decorators/auth.decorators";
 
@@ -40,6 +41,9 @@ const TABLES = [
   "aiSecurityWorkflow", "aiActionApproval", "aiSecurityTrace", "aiCopilotMemory", "aiReportDraft",
   "target", "assessment", "securityIncident", "incidentTimelineEntry", "incidentLink",
   "softwareComponent", "remediationCase", "aiDailySecuritySummary",
+  // SBOM binding relations (zs-ai-getsbom-cross-tenant): ownership of a
+  // softwareComponent is resolved through these tables.
+  "sourceSnapshot", "sourceRepository", "containerImage", "mobileBuild", "binaryArtifact",
 ] as const;
 
 function matches(row: Row, where: Record<string, unknown> = {}): boolean {
@@ -224,6 +228,46 @@ describe("tool gateway (§27–§35, §108–§113)", () => {
   it("cross-tenant finding id behaves as nonexistent (§105)", async () => {
     const s = services();
     await expect(s.gateway.callTool(admin, WS, "getFinding", { findingId: "f-foreign" })).rejects.toThrow(/not found/);
+  });
+  it("getSBOM returns own-workspace components via image and snapshot bindings (zs-ai-getsbom-cross-tenant)", async () => {
+    const s = services();
+    s.tables.containerImage!.push({ id: "img-1", workspaceId: WS });
+    s.tables.softwareComponent!.push({ id: "c-1", imageId: "img-1", name: "openssl", version: "3.0.0", ecosystem: "deb", purl: "pkg:deb/openssl@3.0.0" });
+    s.tables.sourceRepository!.push({ id: "repo-1", workspaceId: WS, name: "payments-api" });
+    s.tables.sourceSnapshot!.push({ id: "snap-1", repositoryId: "repo-1" });
+    s.tables.softwareComponent!.push({ id: "c-2", snapshotId: "snap-1", name: "lodash", version: "4.17.21", ecosystem: "npm", purl: "pkg:npm/lodash@4.17.21" });
+    const byImage = await s.gateway.callTool(admin, WS, "getSBOM", { assetId: "img-1" });
+    expect(byImage.verdict).toBe("ALLOWED");
+    expect((byImage.result as { components: { name: string }[] }).components.map((c) => c.name)).toEqual(["openssl"]);
+    const bySnapshot = await s.gateway.callTool(admin, WS, "getSBOM", { assetId: "snap-1" });
+    expect((bySnapshot.result as { components: { name: string }[] }).components.map((c) => c.name)).toEqual(["lodash"]);
+  });
+  it("getSBOM on a foreign workspace's subject returns INSUFFICIENT_DATA, not components (zs-ai-getsbom-cross-tenant)", async () => {
+    const s = services();
+    s.tables.containerImage!.push({ id: "img-foreign", workspaceId: OTHER });
+    s.tables.softwareComponent!.push({ id: "c-foreign", imageId: "img-foreign", name: "victim-lib", version: "1.0.0", ecosystem: "npm", purl: "pkg:npm/victim-lib@1.0.0" });
+    const out = await s.gateway.callTool(admin, WS, "getSBOM", { assetId: "img-foreign" });
+    expect(out.verdict).toBe("ALLOWED");
+    const result = out.result as { components: unknown[]; note: string };
+    expect(result.components).toEqual([]);
+    expect(result.note).toContain("INSUFFICIENT_DATA");
+    expect(JSON.stringify(result)).not.toContain("victim-lib");
+  });
+});
+
+describe("REST tool-call path (zs-ai-approval-flags-client)", () => {
+  it("controller hard-codes hasApproval/authorizationValid false even when the client sends true", async () => {
+    let captured: Record<string, unknown> | undefined;
+    const gatewayStub = {
+      callTool: async (_user: unknown, _ws: string, _name: string, _args: unknown, opts: Record<string, unknown>) => { captured = opts; return { verdict: "BLOCKED" }; },
+    };
+    const prismaStub = { workspace: { findFirst: async () => ({ id: WS, organizationId: "org-1" }) } };
+    const ctrl = new AiSecurityController(
+      prismaStub as never, undefined as never, undefined as never, undefined as never, undefined as never,
+      undefined as never, gatewayStub as never, undefined as never, undefined as never, undefined as never,
+    );
+    await ctrl.callTool(admin, "scheduleApprovedScan", { args: { planId: "p-1" }, hasApproval: true, authorizationValid: true });
+    expect(captured).toEqual({ hasApproval: false, authorizationValid: false });
   });
 });
 

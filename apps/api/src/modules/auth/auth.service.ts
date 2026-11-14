@@ -118,7 +118,12 @@ export class AuthService {
   async login(raw: unknown, ip = "unknown") {
     const data = parseOrThrow(loginSchema, raw);
     const bucketKey = `${normalizeEmail(data.email)}|${ip}`;
+    // Account-only bucket (zs-login-bucket-ip-keyed): the pair bucket
+    // alone lets rotating source IPs reset the per-account budget, so
+    // failures also aggregate under the email alone (25 / 15 min).
+    const emailBucketKey = `login-email|${normalizeEmail(data.email)}`;
     await this.checkRateLimit(bucketKey);
+    await this.checkRateLimit(emailBucketKey, 25);
     const user = await this.prisma.user.findUnique({ where: { email: data.email }, include: { memberships: { where: { status: "ACTIVE" }, take: 1 } } });
     // Timing equalization: always run one bcrypt comparison — against
     // the real hash when the account exists, against a dummy hash when
@@ -127,13 +132,13 @@ export class AuthService {
       ? await bcrypt.compare(data.password, user.passwordHash as string)
       : await bcrypt.compare(data.password, DUMMY_PASSWORD_HASH).then(() => false);
     if (!user || !user.isActive || (user.status as string) === "DEACTIVATED" || (user.status as string) === "SUSPENDED" || !passwordOk) {
-      await this.recordAttempt(bucketKey);
+      await this.recordLoginFailure(bucketKey, emailBucketKey);
       if (user) await this.event(user.id as string, null, "LOGIN_FAILED", ip);
       throw new UnauthorizedException(GENERIC_AUTH_ERROR);
     }
     const membership = user.memberships[0];
     if (!membership) {
-      await this.recordAttempt(bucketKey);
+      await this.recordLoginFailure(bucketKey, emailBucketKey);
       throw new UnauthorizedException(GENERIC_AUTH_ERROR);
     }
     const organizationId = membership.organizationId as string;
@@ -229,11 +234,16 @@ export class AuthService {
     return { allowed: true, breakGlass: true };
   }
 
-  private async checkRateLimit(key: string) {
-    const decision = await rateLimitCheck(key, 10, 15 * 60_000);
+  private async checkRateLimit(key: string, limit = 10) {
+    const decision = await rateLimitCheck(key, limit, 15 * 60_000);
     if (!decision.allowed) {
       throw new HttpException(GENERIC_AUTH_ERROR, HttpStatus.TOO_MANY_REQUESTS);
     }
+  }
+
+  private async recordLoginFailure(bucketKey: string, emailBucketKey: string) {
+    await this.recordAttempt(bucketKey);
+    await this.recordAttempt(emailBucketKey);
   }
 
   private async recordAttempt(key: string, windowMs = 15 * 60_000) {

@@ -8,7 +8,10 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class Settings:
     service_name: str = "zerosweep-ai"
-    environment: str = os.environ.get("NODE_ENV", "development")
+    # Default to production (fail closed): local development must opt in
+    # explicitly with NODE_ENV=development, so a deployment that forgets
+    # to set NODE_ENV never inherits the unauthenticated dev behaviour.
+    environment: str = os.environ.get("NODE_ENV", "production")
     host: str = os.environ.get("AI_HOST", "0.0.0.0")
     port: int = int(os.environ.get("AI_PORT", "8000"))
     log_level: str = os.environ.get("AI_LOG_LEVEL", "INFO")
@@ -21,7 +24,9 @@ class Settings:
     llm_timeout_s: float = float(os.environ.get("AI_LLM_TIMEOUT_S", "30"))
     # Shared secret for the generation endpoint, which spends live
     # provider quota. When set, callers must present it in the
-    # x-service-key header. Unset = local development only.
+    # x-service-key header. Unset is tolerated only for explicit local
+    # development (NODE_ENV=development/test) with no live provider
+    # configured — see the guard in main.py.
     service_key: str = os.environ.get("AI_SERVICE_KEY", "")
 
 
