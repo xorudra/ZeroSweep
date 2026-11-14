@@ -50,6 +50,18 @@ function isSafeSpecLocation(raw: string, matcher: ScopeMatcher): boolean {
   return matcher.isUrlAllowed(raw);
 }
 
+/** Resolve a relative declared base against the (already validated)
+ *  spec location — a relative base cannot leave the location's
+ *  origin, so the resolved URL is what gets safety-tested. */
+function resolveAgainst(raw: string, base: string): string | undefined {
+  try { return new URL(raw, base).toString(); } catch { return undefined; }
+}
+
+/** A scheme prefix makes a declared base absolute even without "//"
+ *  ("https:169.254.169.254") — such a base is screened verbatim, never
+ *  resolved against the location (re-audit run 3). */
+const SCHEME_PREFIX = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
+
 function hostOf(value: string): string {
   try { if (value.includes("://")) return new URL(value).hostname.toLowerCase(); } catch { /* fall through */ }
   return value.split("/")[0]!.split(":")[0]!.toLowerCase();
@@ -175,6 +187,27 @@ export class ApiSecurityService {
     const persistedLocation = location ?? result.specification.location;
     if (persistedLocation && !isSafeSpecLocation(persistedLocation, matcher)) {
       throw new BadRequestException("Specification location must be an http/https URL inside the target scope and must not point at a blocked address");
+    }
+    // Re-audit run 2 (schemathesis servers base): the location is not
+    // the only fetch target — schemathesis sends its test requests to
+    // the document's OWN declared base (OpenAPI servers[0], Swagger
+    // host), which the importers surface as apiServices[].baseUrl.
+    // Every declared base gets the same test as the location; a
+    // relative base is anchored to the validated location first, and
+    // with no location there is no fetch path to screen.
+    for (const svc of result.apiServices) {
+      // Re-audit run 3: only a scheme-LESS base is relative and gets
+      // anchored to the location. A base carrying a scheme prefix but
+      // no "//" names a host in its own right — resolving it against
+      // the location would launder it into a harmless path there,
+      // while screened verbatim the host lands in URL.hostname and
+      // blocked/scope checks see it.
+      const declared = SCHEME_PREFIX.test(svc.baseUrl)
+        ? svc.baseUrl
+        : persistedLocation ? resolveAgainst(svc.baseUrl, persistedLocation) : undefined;
+      if (declared && !isSafeSpecLocation(declared, matcher)) {
+        throw new BadRequestException("Specification declares a server base URL that is not an http/https URL inside the target scope or points at a blocked address");
+      }
     }
     const checksum = result.specification.checksum;
     const targetHost = hostOf(target.value as string);

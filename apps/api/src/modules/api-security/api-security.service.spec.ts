@@ -181,6 +181,57 @@ describe("ApiSecurityService — guarded imports (§69/§74)", () => {
     expect(db.specifications[0]!.location).toBe("https://api.example.com/v1/openapi.json");
   });
 
+  it("refuses a spec whose declared server base is internal or out of scope, even when the location is fine (re-audit run 2)", async () => {
+    const { service, db } = makeService();
+    const openApiWithServer = (serverUrl: string) => JSON.stringify({
+      openapi: "3.0.3",
+      info: { title: "T", version: "1.0.0" },
+      servers: [{ url: serverUrl }],
+      paths: { "/users": { get: { operationId: "listUsers", responses: { "200": { description: "ok" } } } } },
+    });
+    // Schemathesis sends its requests to the document's declared
+    // servers[0], not to the location — a fine location must not
+    // launder a metadata-address or out-of-scope base.
+    await expect(service.importOpenApi(user, {
+      targetId: "t-1",
+      content: openApiWithServer("http://169.254.169.254/latest"),
+      location: "https://api.example.com/v1/openapi.json",
+    })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.importOpenApi(user, {
+      targetId: "t-1",
+      content: openApiWithServer("https://evil.example.org/v1"),
+      location: "https://api.example.com/v1/openapi.json",
+    })).rejects.toBeInstanceOf(BadRequestException);
+    expect(db.specifications).toHaveLength(0);
+    expect(db.services).toHaveLength(0);
+    const ok = await service.importOpenApi(user, {
+      targetId: "t-1",
+      content: openApiWithServer("https://api.example.com/v1"),
+      location: "https://api.example.com/v1/openapi.json",
+    });
+    expect(ok.specificationId).toBeDefined();
+    expect(db.specifications).toHaveLength(1);
+  });
+
+  it("refuses a scheme-without-slashes server base that names an internal host (re-audit run 3)", async () => {
+    const { service, db } = makeService();
+    const content = JSON.stringify({
+      openapi: "3.0.3",
+      info: { title: "T", version: "1.0.0" },
+      servers: [{ url: "https:169.254.169.254" }],
+      paths: { "/users": { get: { operationId: "listUsers", responses: { "200": { description: "ok" } } } } },
+    });
+    // "https:169.254.169.254" carries a scheme but no "//": resolving
+    // it against the (fine) location would launder it into a harmless
+    // path on the location's origin, while screened verbatim it names
+    // the metadata address — the import must be refused.
+    await expect(service.importOpenApi(user, {
+      targetId: "t-1", content, location: "https://api.example.com/v1/openapi.json",
+    })).rejects.toBeInstanceOf(BadRequestException);
+    expect(db.specifications).toHaveLength(0);
+    expect(db.services).toHaveLength(0);
+  });
+
   it("Postman environment secrets become reference NAMES — values never persist", async () => {
     const { service, db } = makeService();
     const summary = await service.importPostman(user, {

@@ -4,7 +4,7 @@ import { AdapterConfigurationError } from "../adapter/adapter.errors";
 import { FixtureToolRunner } from "./runner";
 import { createReconAdapters, reconHealthBySlug, registerReconAdapters, RECON_SLUGS } from "./registry";
 import { DnsxAdapter, SubfinderAdapter } from "./adapters-discovery";
-import { HttpxAdapter, KatanaAdapter, WaybackurlsAdapter } from "./adapters-web";
+import { HttpxAdapter, KatanaAdapter, WaybackurlsAdapter, WhatWebAdapter } from "./adapters-web";
 import * as F from "./fixtures";
 
 const DOMAIN = { type: "DOMAIN" as const, value: "example.com", host: "example.com" };
@@ -58,7 +58,7 @@ describe("execution plans: argument arrays only (§11, §14)", () => {
     expect(plan.stdin).toBe("api.example.com");
   });
 
-  it("katana plan locks scope to the root domain, caps depth, never fills forms", async () => {
+  it("katana plan locks scope to the exact seed host, caps depth, never fills forms", async () => {
     const adapter = new KatanaAdapter(new FixtureToolRunner());
     // Depth above the hard cap is refused by schema validation (§14)…
     await expect(adapter.buildExecutionPlan(WEBAPP, { depth: 99 })).rejects.toBeInstanceOf(AdapterConfigurationError);
@@ -67,11 +67,20 @@ describe("execution plans: argument arrays only (§11, §14)", () => {
     const dIdx = plan.arguments.indexOf("-d");
     expect(plan.arguments[dIdx + 1]).toBe("3"); // hard cap (§14)
     expect(plan.arguments).toContain("-fs");
-    expect(plan.arguments[plan.arguments.indexOf("-fs") + 1]).toBe("rdn");
+    // fqdn, NOT rdn: rdn would crawl every subdomain of the registered
+    // domain — hosts never screened by resolved address.
+    expect(plan.arguments[plan.arguments.indexOf("-fs") + 1]).toBe("fqdn");
+    expect(plan.arguments).not.toContain("rdn");
     for (const forbidden of ["-aff", "-automatic-form-fill", "-form", "-fuzz"]) {
       expect(plan.arguments).not.toContain(forbidden);
     }
     expect(plan.arguments.join(" ")).not.toMatch(/[;|&`$]/); // no shell syntax anywhere
+  });
+
+  it("whatweb plan never follows redirects to unscreened hosts", async () => {
+    const plan = await new WhatWebAdapter(new FixtureToolRunner()).buildExecutionPlan(WEBAPP, { urls: ["https://example.com/"] });
+    expect(plan.arguments[plan.arguments.indexOf("--max-redirects") + 1]).toBe("0");
+    expect(plan.arguments).toContain("https://example.com/");
   });
 
   it("waybackurls takes the domain via stdin and no arguments", async () => {

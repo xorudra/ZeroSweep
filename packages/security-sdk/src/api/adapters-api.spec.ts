@@ -79,6 +79,23 @@ describe("SchemathesisAdapter (§15/§62)", () => {
     expect(adapter.blockedOperations.map((b) => b.operationId)).toEqual(expect.arrayContaining(["createUser", "deleteUser", "checkout"]));
   });
 
+  it("pins every test request to the schema origin via --base-url, whatever the served document declares", async () => {
+    const adapter = new SchemathesisAdapter(new FixtureToolRunner(buildApiFixtures()));
+    const plan = await adapter.buildExecutionPlan(target, { schemaUrl: "https://api.example.com:8443/v1/openapi.json", operations });
+    const args = plan.arguments;
+    // Schemathesis fetches the LIVE document at scan time; the plan
+    // must not let that document's own declared servers (top-level or
+    // per-operation — a re-served document could name an internal
+    // address) steer requests anywhere but the screened schema host.
+    expect(args[args.indexOf("--base-url") + 1]).toBe("https://api.example.com:8443");
+    expect(args).not.toContain("169.254.169.254");
+  });
+
+  it("refuses an unparseable schema location with the standard configuration error", async () => {
+    const adapter = new SchemathesisAdapter(new FixtureToolRunner(buildApiFixtures()));
+    await expect(adapter.buildExecutionPlan(target, { schemaUrl: "not a url", operations })).rejects.toBeInstanceOf(AdapterConfigurationError);
+  });
+
   it("parses JUnit failures into conformance findings; passes produce none", () => {
     const parsed = parseSchemathesisJUnit(FIXTURE_SCHEMATHESIS_JUNIT, "schemathesis");
     expect(parsed.metrics).toMatchObject({ executedCases: 3, failures: 2 });

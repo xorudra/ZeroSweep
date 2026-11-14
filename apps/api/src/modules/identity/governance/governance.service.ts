@@ -19,14 +19,23 @@ import type { RequestUser } from "../../../common/decorators/auth.decorators";
  *  privilege order (OWNER > ADMIN > SECURITY_ADMIN > SECURITY_ENGINEER >
  *  MEMBER > ANALYST > VIEWER > client-portal roles), so a lower index is
  *  a higher rank. Unknown roles rank below everything. */
-const roleRank = (role: string): number => {
+export const roleRank = (role: string): number => {
   const i = (ROLES as readonly string[]).indexOf(role);
   return i === -1 ? Number.MAX_SAFE_INTEGER : i;
 };
 
-function assertValidRole(role: unknown): asserts role is string {
+export function assertValidRole(role: unknown): asserts role is string {
   if (typeof role !== "string" || !(ROLES as readonly string[]).includes(role)) {
     throw new BadRequestException("Invalid role");
+  }
+}
+
+/** MembershipStatus values from the Prisma enum (schema.prisma). */
+const MEMBERSHIP_STATUSES = ["ACTIVE", "INVITED", "SUSPENDED", "REVOKED"];
+
+function assertValidMembershipStatus(status: unknown): asserts status is string {
+  if (typeof status !== "string" || !MEMBERSHIP_STATUSES.includes(status)) {
+    throw new BadRequestException("Invalid status");
   }
 }
 
@@ -114,8 +123,22 @@ export class GovernanceService {
   }
 
   async setMembershipStatus(user: RequestUser, targetUserId: string, status: string) {
+    assertValidMembershipStatus(status);
     const membership = await this.prisma.membership.findFirst({ where: { userId: targetUserId, organizationId: user.organizationId } });
     if (!membership) throw new NotFoundException("Membership not found");
+    // Owner protections (audit run-2 + run-3): EVERY status change on
+    // an OWNER membership by a non-owner is refused — INVITED deposes
+    // too, since login/JWT require an ACTIVE membership, and so does
+    // reactivating a suspended owner. Separately, any transition AWAY
+    // from ACTIVE runs the guard so the last ACTIVE OWNER can never be
+    // suspended, revoked or moved to INVITED, whoever asks. Non-owner
+    // memberships are unaffected (the guard passes for them).
+    if (membership.role === "OWNER" && user.role !== "OWNER") {
+      await this.assertMembershipChangeAllowed(user, membership, null);
+    }
+    if (membership.status === "ACTIVE" && status !== "ACTIVE") {
+      await this.assertMembershipChangeAllowed(user, membership, null);
+    }
     const updated = await this.prisma.membership.update({ where: { id: membership.id }, data: { status: status as never } });
     if (status === "SUSPENDED" || status === "REVOKED") {
       await this.prisma.userSession.updateMany({ where: { userId: targetUserId, organizationId: user.organizationId, revokedAt: null }, data: { revokedAt: new Date() } });

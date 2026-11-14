@@ -81,8 +81,11 @@ export class WhatWebAdapter extends ReconAdapterBase {
   protected planFor(target: AdapterTarget, config: Record<string, unknown>): ReconPlanParts {
     // Aggression fixed at 1 (passive fingerprinting of the landing page) —
     // deliberately NOT configurable upward by profiles (§11).
+    // Redirects are never followed (--max-redirects 0): a redirect
+    // target is an unscreened host chosen by the server (§30, same
+    // posture as the httpx adapter).
     const urls = Array.isArray(config.urls) && config.urls.length > 0 ? (config.urls as string[]) : [startUrl(target)];
-    return { args: ["--no-errors", "-a", "1", "--log-json", "/dev/stdout", ...urls] };
+    return { args: ["--no-errors", "-a", "1", "--max-redirects", "0", "--log-json", "/dev/stdout", ...urls] };
   }
 }
 
@@ -141,7 +144,7 @@ export class KatanaAdapter extends ReconAdapterBase {
     homepage: "https://github.com/projectdiscovery/katana",
     category: "WEB",
     // §14: LOW under the conservative configuration this adapter enforces
-    // (depth ≤ 3, field-scope locked to the root domain, no form filling).
+    // (depth ≤ 3, field-scope locked to the exact seed host, no form filling).
     riskLevel: "LOW",
     capabilities: ["WEB_CRAWLING", "URL_DISCOVERY", "ENDPOINT_DISCOVERY"],
     supportedTargetTypes: ["WEB_APPLICATION"],
@@ -168,7 +171,7 @@ export class KatanaAdapter extends ReconAdapterBase {
         "-c", "10", // concurrency ceiling (§14/§27)
         "-rl", "50", // request-rate ceiling
         "-mrs", "1048576", // 1 MiB response-size ceiling
-        "-fs", "rdn", // field scope: root domain only — crawl never leaves scope
+        "-fs", "fqdn", // field scope: the exact seed host only — rdn would let the crawl roam every subdomain of the registered domain, hosts never screened by resolved address; subdomain discovery belongs to the screened recon stages
         // Deliberately absent: -aff/-automatic-form-fill and any form or
         // fuzzing flags. Katana form submission is unsafe behaviour (§14).
       ],

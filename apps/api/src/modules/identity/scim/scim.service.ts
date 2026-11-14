@@ -1,10 +1,12 @@
-import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import * as bcrypt from "bcryptjs";
 import {
   evaluateScimFilter, normalizeEmail, parseScimFilter, randomToken, sha256Hex, verifyTokenHash, ScimFilterError,
 } from "@zerosweep/security-sdk";
 import { PRISMA, type PrismaClientLike } from "../../../prisma/prisma.module";
 import { AuditService } from "../../audit/audit.service";
+import type { RequestUser } from "../../../common/decorators/auth.decorators";
+import { assertValidRole, roleRank } from "../governance/governance.service";
 
 /**
  * SCIM 2.0 provisioning (§66–72). Authenticated by a DEDICATED SCIM bearer
@@ -53,6 +55,11 @@ export class ScimService {
     const candidates = await this.prisma.scimCredential.findMany({ where: { tokenPrefix: prefix } });
     for (const cred of candidates) {
       if (verifyTokenHash(token, cred.tokenHash as string)) {
+        // scimEnabled is an explicit opt-in (Prisma default false, and
+        // the getSecurityPolicy fallback is false too): a minted token
+        // stays inert until the organization turns SCIM on (audit run-2).
+        const policy = await this.prisma.organizationSecurityPolicy.findUnique({ where: { organizationId: cred.organizationId as string } });
+        if (!policy || policy.scimEnabled !== true) throw new UnauthorizedException("SCIM is not enabled for this organization");
         await this.prisma.scimCredential.update({ where: { id: cred.id }, data: { lastUsedAt: new Date() } });
         return { organizationId: cred.organizationId as string };
       }
@@ -131,14 +138,26 @@ export class ScimService {
       // Reactivation is organization-local: one org's SCIM token must not
       // globally re-enable an account another org (or the platform)
       // disabled — the global User row is never written here.
-      await this.prisma.membership.updateMany({ where: { userId: id, organizationId }, data: { status: "ACTIVE" } });
+      // SCIM must not change owner membership state at all (audit
+      // run-3): the status write is skipped for OWNER memberships, so
+      // active:true can never resurrect a suspended/revoked owner —
+      // mirroring the role-write skip below and the deactivate refusal.
+      const membership = await this.prisma.membership.findFirst({ where: { userId: id, organizationId } });
+      if (membership?.role !== "OWNER") {
+        await this.prisma.membership.updateMany({ where: { userId: id, organizationId }, data: { status: "ACTIVE" } });
+      }
     }
     if (body.groups !== undefined) {
       const role = await this.roleForScimGroups(organizationId, body.groups);
       if (role) {
-        await this.prisma.membership.updateMany({ where: { userId: id, organizationId }, data: { role: role as never } });
-        // Role changes revoke the target's org sessions (§124 pattern).
-        await this.prisma.userSession.updateMany({ where: { userId: id, organizationId, revokedAt: null }, data: { revokedAt: new Date() } });
+        // SCIM can never depose an OWNER (audit run-2): a group role
+        // may replace an OWNER membership's role only with OWNER.
+        const membership = await this.prisma.membership.findFirst({ where: { userId: id, organizationId } });
+        if (membership && !(membership.role === "OWNER" && role !== "OWNER")) {
+          await this.prisma.membership.update({ where: { id: membership.id }, data: { role: role as never } });
+          // Role changes revoke the target's org sessions (§124 pattern).
+          await this.prisma.userSession.updateMany({ where: { userId: id, organizationId, revokedAt: null }, data: { revokedAt: new Date() } });
+        }
       }
     }
     await this.audit.record({ actorId: "scim", organizationId, action: "SCIM_USER_UPDATED", resourceType: "User", resourceId: id });
@@ -152,6 +171,10 @@ export class ScimService {
    *  token cannot deactivate an account shared with other orgs. */
   async deactivateUser(organizationId: string, id: string) {
     const { user } = await this.mustFindScimUser(organizationId, id);
+    // SCIM can never depose an OWNER (audit run-2): deprovisioning an
+    // owner membership is refused outright, whoever else owns the org.
+    const target = await this.prisma.membership.findFirst({ where: { userId: id, organizationId } });
+    if (target?.role === "OWNER") throw new ForbiddenException("SCIM cannot deactivate an organization owner");
     await this.prisma.membership.updateMany({ where: { userId: id, organizationId }, data: { status: "REVOKED" } });
     await this.prisma.userSession.updateMany({ where: { userId: id, organizationId, revokedAt: null }, data: { revokedAt: new Date() } });
     const remainingActive = await this.prisma.membership.count({ where: { userId: id, status: "ACTIVE" } });
@@ -173,9 +196,14 @@ export class ScimService {
     const mapping = await this.prisma.scimGroupMapping.findFirst({ where: { organizationId, externalGroup: displayName } });
     if (mapping) {
       for (const member of members) {
-        await this.prisma.membership.updateMany({ where: { userId: member.value, organizationId }, data: { role: mapping.organizationRole } });
-        // Role changes revoke the target's org sessions (§124 pattern).
-        await this.prisma.userSession.updateMany({ where: { userId: member.value, organizationId, revokedAt: null }, data: { revokedAt: new Date() } });
+        const membership = await this.prisma.membership.findFirst({ where: { userId: member.value, organizationId } });
+        // SCIM can never depose an OWNER (audit run-2): a group role
+        // may replace an OWNER membership's role only with OWNER.
+        if (membership && !(membership.role === "OWNER" && mapping.organizationRole !== "OWNER")) {
+          await this.prisma.membership.update({ where: { id: membership.id }, data: { role: mapping.organizationRole } });
+          // Role changes revoke the target's org sessions (§124 pattern).
+          await this.prisma.userSession.updateMany({ where: { userId: member.value, organizationId, revokedAt: null }, data: { revokedAt: new Date() } });
+        }
         if (mapping.workspaceId && mapping.workspaceRole) {
           const existingWm = await this.prisma.workspaceMembership.findFirst({ where: { userId: member.value, workspaceId: mapping.workspaceId } });
           if (!existingWm) {
@@ -198,18 +226,36 @@ export class ScimService {
     return this.prisma.scimGroupMapping.findMany({ where: { organizationId } });
   }
 
-  async createMapping(organizationId: string, actorId: string, body: Record<string, unknown>) {
+  async createMapping(organizationId: string, actor: RequestUser, body: Record<string, unknown>) {
     const externalGroup = String(body.externalGroup ?? "");
     if (!externalGroup) throw new BadRequestException("externalGroup is required");
+    // A mapping may never grant above its creator's rank (audit run-2):
+    // the role is enum-validated and capped, so only an OWNER can
+    // create an OWNER mapping.
+    const organizationRole = (body.organizationRole as string | undefined) ?? "VIEWER";
+    assertValidRole(organizationRole);
+    if (roleRank(organizationRole) < roleRank(actor.role)) {
+      throw new ForbiddenException("Cannot map a group to a role above your own rank");
+    }
+    // The workspace role gets exactly the same treatment (audit run-3):
+    // enum-validated and capped at the creator's rank — it was stored
+    // verbatim, so an ADMIN could mint OWNER workspace memberships.
+    const workspaceRole = (body.workspaceRole as string | undefined) ?? null;
+    if (workspaceRole !== null) {
+      assertValidRole(workspaceRole);
+      if (roleRank(workspaceRole) < roleRank(actor.role)) {
+        throw new ForbiddenException("Cannot map a group to a workspace role above your own rank");
+      }
+    }
     const existing = await this.prisma.scimGroupMapping.findFirst({ where: { organizationId, externalGroup } });
     if (existing) throw new ConflictException("A mapping for this group already exists");
     const mapping = await this.prisma.scimGroupMapping.create({
       data: {
-        organizationId, externalGroup, organizationRole: ((body.organizationRole as string) ?? "VIEWER") as never,
-        workspaceId: (body.workspaceId as string) ?? null, workspaceRole: ((body.workspaceRole as string) ?? null) as never,
+        organizationId, externalGroup, organizationRole: organizationRole as never,
+        workspaceId: (body.workspaceId as string) ?? null, workspaceRole: workspaceRole as never,
       },
     });
-    await this.audit.record({ actorId, organizationId, action: "SCIM_GROUP_UPSERTED", resourceType: "ScimGroupMapping", resourceId: mapping.id as string, metadata: { externalGroup, approvedMapping: true } });
+    await this.audit.record({ actorId: actor.id, organizationId, action: "SCIM_GROUP_UPSERTED", resourceType: "ScimGroupMapping", resourceId: mapping.id as string, metadata: { externalGroup, approvedMapping: true } });
     return mapping;
   }
 

@@ -154,6 +154,18 @@ export class SchemathesisAdapter extends ApiAdapterBase {
     if (!schemaUrl) {
       throw new AdapterConfigurationError("schemathesis requires an imported OpenAPI schema location (schemaUrl) — import or discover a specification first (§15)");
     }
+    // Re-audit run 3: schemathesis fetches the LIVE document at scan
+    // time and would otherwise send its test requests to whatever
+    // servers that document declares — top-level or per-operation —
+    // which a re-served document can point at internal addresses.
+    // --base-url (below) pins every request to this screened origin.
+    let schemaOrigin: string;
+    try {
+      schemaOrigin = new URL(schemaUrl).origin;
+      if (schemaOrigin === "null") throw new Error("opaque origin");
+    } catch {
+      throw new AdapterConfigurationError("schemathesis requires an imported OpenAPI schema location (schemaUrl) — import or discover a specification first (§15)");
+    }
     const operations = decodeOperations(config);
     const allowStateChanging = config.allowStateChanging === true;
     const { blocked } = apiOperationPolicy.partition(operations, { allowStateChanging });
@@ -162,6 +174,7 @@ export class SchemathesisAdapter extends ApiAdapterBase {
     }));
     const args: string[] = [
       "run", schemaUrl,
+      "--base-url", schemaOrigin,
       "--checks", SCHEMATHESIS_SAFE_CHECKS.join(","),
       "--workers", "1",
       "--phases", "examples,coverage",

@@ -604,6 +604,10 @@ describe("SCIM provisioning (§130, §131, §132)", () => {
   async function setupScim(w: ReturnType<typeof makeWorld>) {
     await seedOrg("org-a");
     await seedOrg("org-b");
+    // SCIM is opt-in (audit run-2): tokens authenticate only once the
+    // organization has enabled it in its security policy.
+    await db.organizationSecurityPolicy.create({ data: { organizationId: "org-a", scimEnabled: true } as never });
+    await db.organizationSecurityPolicy.create({ data: { organizationId: "org-b", scimEnabled: true } as never });
     const adminA = await seedUser("org-a", "admin@example.com", "OWNER");
     const tokenA = await w.scim.createOrRotateToken("org-a", adminA.id) as { token: string };
     const tokenB = await w.scim.createOrRotateToken("org-b", "admin-b") as { token: string };
@@ -612,7 +616,7 @@ describe("SCIM provisioning (§130, §131, §132)", () => {
 
   it("provisions, filters, maps roles only via approved mappings, deprovisions by disabling", async () => {
     const w = makeWorld();
-    const { tokenA } = await setupScim(w);
+    const { tokenA, adminA } = await setupScim(w);
     const auth = await w.scim.authenticate(`Bearer ${tokenA}`);
     expect(auth.organizationId).toBe("org-a");
     // Unmapped group → default VIEWER only (§131).
@@ -620,7 +624,7 @@ describe("SCIM provisioning (§130, §131, §132)", () => {
     let membership = db.membership.rows.find((m) => m.userId === created.id)!;
     expect(membership.role).toBe("VIEWER");
     // Approved mapping → role flows.
-    await w.scim.createMapping("org-a", "admin", { externalGroup: "Domain Admins", organizationRole: "ADMIN" });
+    await w.scim.createMapping("org-a", asUser(adminA.id, adminA.email, "org-a", "OWNER"), { externalGroup: "Domain Admins", organizationRole: "ADMIN" });
     const created2 = await w.scim.createUser("org-a", { userName: "second@example.com", groups: [{ display: "Domain Admins" }] }) as { id: string };
     membership = db.membership.rows.find((m) => m.userId === created2.id)!;
     expect(membership.role).toBe("ADMIN");
@@ -926,5 +930,126 @@ describe("personal API key rotation (audit zs-api-key-rotation-plaintext)", () =
     await w.keys.revokeApiKey(adminCtx, second.id);
     const afterRevoke = await w.keys.authenticateApiKey(second.plaintext, "findings:read");
     expect(afterRevoke.ok).toBe(false);
+  });
+});
+
+describe("membership status & SCIM owner protections (audit run-2)", () => {
+  it("membership status changes cannot depose an owner (bypass A)", async () => {
+    const w = makeWorld();
+    await seedOrg("org-a");
+    const owner = await seedUser("org-a", "owner@example.com", "OWNER");
+    const admin = await seedUser("org-a", "admin@example.com", "ADMIN");
+    const member = await seedUser("org-a", "member@example.com", "MEMBER");
+    const asAdmin = asUser(admin.id, admin.email, "org-a", "ADMIN");
+    // A non-owner cannot suspend or revoke the OWNER membership.
+    await expect(w.governance.setMembershipStatus(asAdmin, owner.id, "REVOKED")).rejects.toThrow(/owner/i);
+    await expect(w.governance.setMembershipStatus(asAdmin, owner.id, "SUSPENDED")).rejects.toThrow(/owner/i);
+    // Bogus statuses are rejected outright.
+    await expect(w.governance.setMembershipStatus(asAdmin, member.id, "BOGUS")).rejects.toThrow(/Invalid status/);
+    // The last ACTIVE OWNER cannot be suspended even by an owner.
+    await expect(w.governance.setMembershipStatus(asUser(owner.id, owner.email, "org-a", "OWNER"), owner.id, "SUSPENDED")).rejects.toThrow(/last active owner/);
+    expect(db.membership.rows.find((m) => m.userId === owner.id)!.status).toBe("ACTIVE");
+  });
+
+  it("an ADMIN can still suspend and reactivate a MEMBER", async () => {
+    const w = makeWorld();
+    await seedOrg("org-a");
+    const admin = await seedUser("org-a", "admin@example.com", "ADMIN");
+    const member = await seedUser("org-a", "member@example.com", "MEMBER");
+    const asAdmin = asUser(admin.id, admin.email, "org-a", "ADMIN");
+    await w.governance.setMembershipStatus(asAdmin, member.id, "SUSPENDED");
+    expect(db.membership.rows.find((m) => m.userId === member.id)!.status).toBe("SUSPENDED");
+    await w.governance.setMembershipStatus(asAdmin, member.id, "ACTIVE");
+    expect(db.membership.rows.find((m) => m.userId === member.id)!.status).toBe("ACTIVE");
+  });
+
+  it("a SCIM group mapping cannot exceed its creator's rank (bypass B)", async () => {
+    const w = makeWorld();
+    await seedOrg("org-a");
+    const owner = await seedUser("org-a", "owner@example.com", "OWNER");
+    const admin = await seedUser("org-a", "admin@example.com", "ADMIN");
+    const asAdmin = asUser(admin.id, admin.email, "org-a", "ADMIN");
+    await expect(w.scim.createMapping("org-a", asAdmin, { externalGroup: "Bosses", organizationRole: "OWNER" })).rejects.toThrow(/above your own rank/);
+    await expect(w.scim.createMapping("org-a", asAdmin, { externalGroup: "Bogus", organizationRole: "SUPERUSER" })).rejects.toThrow(/Invalid role/);
+    // At-or-below the creator's rank still works; an OWNER may map OWNER.
+    const ok = await w.scim.createMapping("org-a", asAdmin, { externalGroup: "Admins", organizationRole: "ADMIN" }) as { organizationRole: string };
+    expect(ok.organizationRole).toBe("ADMIN");
+    const ownerOk = await w.scim.createMapping("org-a", asUser(owner.id, owner.email, "org-a", "OWNER"), { externalGroup: "Owners", organizationRole: "OWNER" }) as { organizationRole: string };
+    expect(ownerOk.organizationRole).toBe("OWNER");
+  });
+
+  it("SCIM cannot deactivate an owner or demote one via a group (bypass B)", async () => {
+    const w = makeWorld();
+    await seedOrg("org-a");
+    const owner = await seedUser("org-a", "owner@example.com", "OWNER");
+    // Register the owner as a SCIM-known user (membership already exists).
+    const scimOwner = await w.scim.createUser("org-a", { userName: "owner@example.com", displayName: "Owner" }) as { id: string };
+    expect(scimOwner.id).toBe(owner.id);
+    await expect(w.scim.deactivateUser("org-a", owner.id)).rejects.toThrow(/owner/i);
+    expect(db.membership.rows.find((m) => m.userId === owner.id)!.status).toBe("ACTIVE");
+    // A group upsert carrying an ADMIN mapping must not demote the owner.
+    await w.scim.createMapping("org-a", asUser(owner.id, owner.email, "org-a", "OWNER"), { externalGroup: "Admins", organizationRole: "ADMIN" });
+    await w.scim.upsertGroup("org-a", { displayName: "Admins", members: [{ value: owner.id }] });
+    expect(db.membership.rows.find((m) => m.userId === owner.id)!.role).toBe("OWNER");
+  });
+
+  it("an ADMIN cannot move an OWNER to INVITED or reactivate a suspended OWNER (audit run-3)", async () => {
+    const w = makeWorld();
+    await seedOrg("org-a");
+    const owner = await seedUser("org-a", "owner@example.com", "OWNER");
+    const secondOwner = await seedUser("org-a", "owner2@example.com", "OWNER");
+    const admin = await seedUser("org-a", "admin@example.com", "ADMIN");
+    const asAdmin = asUser(admin.id, admin.email, "org-a", "ADMIN");
+    // INVITED deposes too (login/JWT require ACTIVE): refused for a non-owner.
+    await expect(w.governance.setMembershipStatus(asAdmin, owner.id, "INVITED")).rejects.toThrow(/owner/i);
+    expect(db.membership.rows.find((m) => m.userId === owner.id)!.status).toBe("ACTIVE");
+    // A suspended owner stays beyond an admin's reach: reactivation refused.
+    const ownerRow = db.membership.rows.find((m) => m.userId === owner.id)!;
+    await db.membership.update({ where: { id: ownerRow.id }, data: { status: "SUSPENDED" } as never });
+    await expect(w.governance.setMembershipStatus(asAdmin, owner.id, "ACTIVE")).rejects.toThrow(/owner/i);
+    expect(db.membership.rows.find((m) => m.userId === owner.id)!.status).toBe("SUSPENDED");
+    // An owner actor can still reactivate the suspended owner.
+    await w.governance.setMembershipStatus(asUser(secondOwner.id, secondOwner.email, "org-a", "OWNER"), owner.id, "ACTIVE");
+    expect(db.membership.rows.find((m) => m.userId === owner.id)!.status).toBe("ACTIVE");
+  });
+
+  it("SCIM updateUser cannot resurrect a suspended OWNER but reactivates a member (audit run-3)", async () => {
+    const w = makeWorld();
+    await seedOrg("org-a");
+    const owner = await seedUser("org-a", "owner@example.com", "OWNER");
+    const member = await seedUser("org-a", "member@example.com", "MEMBER");
+    // Register both as SCIM-known users (memberships already exist).
+    await w.scim.createUser("org-a", { userName: "owner@example.com", displayName: "Owner" });
+    await w.scim.createUser("org-a", { userName: "member@example.com", displayName: "Member" });
+    for (const u of [owner, member]) {
+      const row = db.membership.rows.find((m) => m.userId === u.id)!;
+      await db.membership.update({ where: { id: row.id }, data: { status: "SUSPENDED" } as never });
+    }
+    await w.scim.updateUser("org-a", owner.id, { active: true });
+    expect(db.membership.rows.find((m) => m.userId === owner.id)!.status).toBe("SUSPENDED");
+    await w.scim.updateUser("org-a", member.id, { active: true });
+    expect(db.membership.rows.find((m) => m.userId === member.id)!.status).toBe("ACTIVE");
+  });
+
+  it("a SCIM group mapping's workspaceRole is capped at its creator's rank (audit run-3)", async () => {
+    const w = makeWorld();
+    await seedOrg("org-a");
+    const admin = await seedUser("org-a", "admin@example.com", "ADMIN");
+    const asAdmin = asUser(admin.id, admin.email, "org-a", "ADMIN");
+    await expect(w.scim.createMapping("org-a", asAdmin, { externalGroup: "WsBosses", workspaceId: "ws-1", workspaceRole: "OWNER" })).rejects.toThrow(/above your own rank/);
+    await expect(w.scim.createMapping("org-a", asAdmin, { externalGroup: "WsBogus", workspaceId: "ws-1", workspaceRole: "SUPERUSER" })).rejects.toThrow(/Invalid role/);
+    const ok = await w.scim.createMapping("org-a", asAdmin, { externalGroup: "WsTeam", workspaceId: "ws-1", workspaceRole: "MEMBER" }) as { workspaceRole: string };
+    expect(ok.workspaceRole).toBe("MEMBER");
+  });
+
+  it("a SCIM token is inert until the organization enables SCIM", async () => {
+    const w = makeWorld();
+    await seedOrg("org-a");
+    const admin = await seedUser("org-a", "admin@example.com", "OWNER");
+    const minted = await w.scim.createOrRotateToken("org-a", admin.id) as { token: string };
+    await expect(w.scim.authenticate(`Bearer ${minted.token}`)).rejects.toThrow(/not enabled/);
+    await db.organizationSecurityPolicy.create({ data: { organizationId: "org-a", scimEnabled: true } as never });
+    const auth = await w.scim.authenticate(`Bearer ${minted.token}`);
+    expect(auth.organizationId).toBe("org-a");
   });
 });

@@ -353,7 +353,7 @@ export class IdentityOrganizationsController {
   async createMapping(@CurrentUser() user: RequestUser, @Param("id") id: string, @Body() body: Record<string, unknown>) {
     requireIdentityPermission(user, "MANAGE_SCIM");
     if (id !== user.organizationId) return { created: false };
-    return this.scim.createMapping(id, user.id, body);
+    return this.scim.createMapping(id, user, body);
   }
 
   @Get(":id/privileged-report")
