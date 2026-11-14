@@ -5,6 +5,7 @@ import {
   enrichFinding, normalizeCveId, type IntelligenceDataset, type IntelligenceSourceId,
 } from "@zerosweep/security-sdk";
 import { PRISMA, type PrismaClientLike } from "../../prisma/prisma.module";
+import { IntelDatabaseService } from "../../prisma/intel-database.service";
 
 /**
  * Vulnerability intelligence over the GOVERNED LOCAL DATASET (Prompt 11
@@ -23,20 +24,29 @@ export type IntelligenceFetcher = (source: IntelligenceSourceId) => Promise<stri
 
 @Injectable()
 export class IntelligenceService {
+  private readonly intelDb: IntelDatabaseService;
+
   constructor(
     @Inject(PRISMA) private readonly prisma: PrismaClientLike,
     @Inject(INTELLIGENCE_FETCHER) private readonly fetcher: IntelligenceFetcher | null,
-  ) {}
+    intelDb?: IntelDatabaseService,
+  ) {
+    this.intelDb = intelDb ?? new IntelDatabaseService(prisma);
+  }
 
-  /** Load a dataset slice for the given CVE ids from local tables. */
+  /** Load a dataset slice for the given CVE ids from local tables.
+   *  Phase 4 bridge: the governed intel tables are READ through the
+   *  intel client (estate corpus when configured + reachable, else
+   *  primary); the sync write path below stays on the primary client. */
   async loadDataset(cveIds: string[] = []): Promise<InMemoryIntelligenceDataset> {
     const ds = new InMemoryIntelligenceDataset();
+    const intel = await this.intelDb.intel();
     const [states, cves, epss, kevs, cpes] = await Promise.all([
-      this.prisma.intelligenceSyncState.findMany(),
-      cveIds.length ? this.prisma.cveRecord.findMany({ where: { cveId: { in: cveIds } } }) : Promise.resolve([]),
-      cveIds.length ? this.prisma.epssRecord.findMany({ where: { cveId: { in: cveIds } }, orderBy: { date: "desc" } }) : Promise.resolve([]),
-      cveIds.length ? this.prisma.kevRecord.findMany({ where: { cveId: { in: cveIds } } }) : Promise.resolve([]),
-      this.prisma.cpeRecord.findMany({ take: 5000 }),
+      intel.intelligenceSyncState.findMany(),
+      cveIds.length ? intel.cveRecord.findMany({ where: { cveId: { in: cveIds } } }) : Promise.resolve([]),
+      cveIds.length ? intel.epssRecord.findMany({ where: { cveId: { in: cveIds } }, orderBy: { date: "desc" } }) : Promise.resolve([]),
+      cveIds.length ? intel.kevRecord.findMany({ where: { cveId: { in: cveIds } } }) : Promise.resolve([]),
+      intel.cpeRecord.findMany({ take: 5000 }),
     ]);
     for (const s of states) {
       ds.setSyncState({
@@ -78,7 +88,8 @@ export class IntelligenceService {
   }
 
   async syncStates() {
-    const rows = await this.prisma.intelligenceSyncState.findMany({ orderBy: { source: "asc" } });
+    const intel = await this.intelDb.intel();
+    const rows = await intel.intelligenceSyncState.findMany({ orderBy: { source: "asc" } });
     const known: IntelligenceSourceId[] = ["NVD", "FIRST_EPSS", "CISA_KEV"];
     return known.map((source) => {
       const row = rows.find((r) => r.source === source);
