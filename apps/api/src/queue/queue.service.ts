@@ -141,8 +141,14 @@ export class QueueService implements OnModuleDestroy {
     return q;
   }
 
+  /**
+   * One row per governed queue. `available: false` means the queue could not
+   * be read (Redis down, or this queue's keys unreachable): its counts are
+   * then placeholder zeros, which a consumer must not present as "empty and
+   * healthy". Consumers that ignore the flag still get numeric fields.
+   */
   async adminSnapshot(): Promise<Array<{
-    name: string; waiting: number; active: number; completed: number;
+    name: string; available: boolean; waiting: number; active: number; completed: number;
     failed: number; delayed: number; paused: boolean; oldestWaitingAgeMs: number | null;
   }>> {
     const out = [];
@@ -154,30 +160,35 @@ export class QueueService implements OnModuleDestroy {
           q.getWaiting(0, 0),
         ]);
         out.push({
-          name,
+          name, available: true,
           waiting: counts.waiting ?? 0, active: counts.active ?? 0,
           completed: counts.completed ?? 0, failed: counts.failed ?? 0,
           delayed: counts.delayed ?? 0, paused: await q.isPaused(),
           oldestWaitingAgeMs: waiting[0]?.timestamp ? Date.now() - waiting[0].timestamp : null,
         });
       } catch {
-        out.push({ name, waiting: 0, active: 0, completed: 0, failed: 0, delayed: 0, paused: false, oldestWaitingAgeMs: null });
+        out.push({ name, available: false, waiting: 0, active: 0, completed: 0, failed: 0, delayed: 0, paused: false, oldestWaitingAgeMs: null });
       }
     }
     return out;
   }
 
+  /** `retryable` is whether the admin plane may retry this job kind (§198) — the same allow-list `adminRetryJob` enforces. */
   async adminFailedJobs(name: string, limit = 25): Promise<Array<{
-    id: string; kind: string; attemptsMade: number; failedReason: string;
+    id: string; kind: string; retryable: boolean; attemptsMade: number; failedReason: string;
   }>> {
     const q = this.adminQueue(name);
     const jobs = await q.getFailed(0, Math.min(limit, 100) - 1);
-    return jobs.map((j) => ({
-      id: String(j.id),
-      kind: typeof (j.data as { kind?: unknown })?.kind === "string" ? (j.data as { kind: string }).kind : j.name,
-      attemptsMade: j.attemptsMade,
-      failedReason: (j.failedReason ?? "unknown").slice(0, 300),
-    }));
+    return jobs.map((j) => {
+      const kind = typeof (j.data as { kind?: unknown })?.kind === "string" ? (j.data as { kind: string }).kind : j.name;
+      return {
+        id: String(j.id),
+        kind,
+        retryable: operatorRetryAllowed(kind),
+        attemptsMade: j.attemptsMade,
+        failedReason: (j.failedReason ?? "unknown").slice(0, 300),
+      };
+    });
   }
 
   /** Returns the job kind when the retry/cancel was applied, or a
