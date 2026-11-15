@@ -22,15 +22,21 @@ interface FakeQueueOptions {
   paused?: boolean;
   failed?: FakeJob[];
   unreadable?: string;
+  /** Never answers and never fails: what a command does while Redis is unreachable (maxRetriesPerRequest: null). */
+  hangs?: boolean;
 }
 
+/** Reads that reached a fake queue; lets a test prove a refused read never touched Redis. */
+const reads = { count: 0 };
+
 function fakeQueue(opts: FakeQueueOptions = {}) {
-  const refuse = () => { if (opts.unreadable) throw new Error(opts.unreadable); };
+  const refuse = () => { reads.count++; if (opts.unreadable) throw new Error(opts.unreadable); };
+  const silent = () => new Promise<never>(() => undefined);
   return {
-    getJobCounts: async () => { refuse(); return opts.counts ?? {}; },
-    getWaiting: async () => { refuse(); return opts.oldestWaitingTimestamp ? [{ timestamp: opts.oldestWaitingTimestamp }] : []; },
-    isPaused: async () => { refuse(); return opts.paused ?? false; },
-    getFailed: async () => { refuse(); return opts.failed ?? []; },
+    getJobCounts: async () => { refuse(); if (opts.hangs) return silent(); return opts.counts ?? {}; },
+    getWaiting: async () => { refuse(); if (opts.hangs) return silent(); return opts.oldestWaitingTimestamp ? [{ timestamp: opts.oldestWaitingTimestamp }] : []; },
+    isPaused: async () => { refuse(); if (opts.hangs) return silent(); return opts.paused ?? false; },
+    getFailed: async () => { refuse(); if (opts.hangs) return silent(); return opts.failed ?? []; },
     getJob: async (id: string) => {
       const job = (opts.failed ?? []).find((j) => j.id === id);
       if (!job) return null;
@@ -101,8 +107,67 @@ describe("adminSnapshot", () => {
   });
 });
 
+describe("a Redis that never answers", () => {
+  // The API's connection uses maxRetriesPerRequest: null, so while Redis is
+  // unreachable a command is held, never rejected. Only a deadline turns that
+  // into "unavailable"; without one the console hangs during an outage.
+  const DEADLINE = 60;
+  const all = (opts: FakeQueueOptions) => Object.fromEntries(Object.values(QUEUES).map((n) => [n, opts]));
+  const withDeadline = (byName: Record<string, FakeQueueOptions>, connection: unknown = {}) => {
+    const svc: any = serviceWith(byName);
+    svc.adminReadDeadlineMs = DEADLINE;
+    svc.connection = connection;
+    return svc as QueueService;
+  };
+
+  it("reports a silent queue as unavailable after the deadline and still returns the others", async () => {
+    const rows = await withDeadline({
+      [QUEUES.TOOL_EXECUTION]: { hangs: true },
+      [QUEUES.REPORTS]: { counts: { waiting: 7 } },
+    }).adminSnapshot();
+    expect(rows.filter((r) => !r.available).map((r) => r.name)).toEqual([QUEUES.TOOL_EXECUTION]);
+    expect(rows.find((r) => r.name === QUEUES.REPORTS)).toMatchObject({ available: true, waiting: 7 });
+  });
+
+  it("with every queue silent the whole snapshot takes about one deadline, not one per queue", async () => {
+    expect(Object.values(QUEUES).length).toBeGreaterThan(3); // otherwise the bound below proves nothing
+    const t0 = Date.now();
+    const rows = await withDeadline(all({ hangs: true })).adminSnapshot();
+    const took = Date.now() - t0;
+    expect(rows.every((r) => r.available === false)).toBe(true);
+    expect(took).toBeGreaterThanOrEqual(DEADLINE - 10);
+    expect(took).toBeLessThan(DEADLINE * 3);
+  });
+
+  it("a connection already known to be down is refused at once, without sending a read that would run when Redis returns", async () => {
+    for (const status of ["reconnecting", "close", "end"]) {
+      reads.count = 0;
+      const t0 = Date.now();
+      const rows = await withDeadline(all({}), { status }).adminSnapshot();
+      expect(rows.every((r) => r.available === false)).toBe(true);
+      expect(reads.count).toBe(0);
+      expect(Date.now() - t0).toBeLessThan(DEADLINE);
+    }
+  });
+
+  it("a connection that is ready, connecting for the first time, or lazily waiting is read normally", async () => {
+    for (const status of ["ready", "wait", "connecting", "connect"]) {
+      const rows = await withDeadline(all({ counts: { waiting: 1 } }), { status }).adminSnapshot();
+      expect(rows.every((r) => r.available === true)).toBe(true);
+    }
+  });
+
+  it("the failed-job list rejects instead of hanging, and refuses outright while Redis is known to be down", async () => {
+    const queue = QUEUES.SCAN_ORCHESTRATION;
+    await expect(withDeadline({ [queue]: { hangs: true } }).adminFailedJobs(queue)).rejects.toThrow(/timed out/);
+    reads.count = 0;
+    await expect(withDeadline({}, { status: "reconnecting" }).adminFailedJobs(queue)).rejects.toThrow(/reconnecting/);
+    expect(reads.count).toBe(0);
+  });
+});
+
 describe("adminFailedJobs", () => {
-  const job = (id: string, data: any, over: Partial<FakeJob> = {}): FakeJob => ({ id, name: "job-name", data, attemptsMade: 3, failedReason: "boom", ...over });
+  const job =(id: string, data: any, over: Partial<FakeJob> = {}): FakeJob => ({ id, name: "job-name", data, attemptsMade: 3, failedReason: "boom", ...over });
 
   it("marks a job retryable exactly when its kind is on the operator allow-list", async () => {
     const queue = QUEUES.SCAN_ORCHESTRATION;

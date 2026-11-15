@@ -151,26 +151,57 @@ export class QueueService implements OnModuleDestroy {
     name: string; available: boolean; waiting: number; active: number; completed: number;
     failed: number; delayed: number; paused: boolean; oldestWaitingAgeMs: number | null;
   }>> {
-    const out = [];
-    for (const name of Object.values(QUEUES)) {
+    // Every queue is read at once, each against its own deadline, so an
+    // unreachable Redis costs one deadline in total, not one per queue.
+    return Promise.all(Object.values(QUEUES).map(async (name) => {
       try {
         const q = this.adminQueue(name);
-        const [counts, waiting] = await Promise.all([
+        this.refuseWhileRedisIsDown();
+        const [counts, waiting, paused] = await this.withAdminDeadline(Promise.all([
           q.getJobCounts("waiting", "active", "completed", "failed", "delayed"),
           q.getWaiting(0, 0),
-        ]);
-        out.push({
+          q.isPaused(),
+        ]));
+        return {
           name, available: true,
           waiting: counts.waiting ?? 0, active: counts.active ?? 0,
           completed: counts.completed ?? 0, failed: counts.failed ?? 0,
-          delayed: counts.delayed ?? 0, paused: await q.isPaused(),
+          delayed: counts.delayed ?? 0, paused,
           oldestWaitingAgeMs: waiting[0]?.timestamp ? Date.now() - waiting[0].timestamp : null,
-        });
+        };
       } catch {
-        out.push({ name, available: false, waiting: 0, active: 0, completed: 0, failed: 0, delayed: 0, paused: false, oldestWaitingAgeMs: null });
+        return { name, available: false, waiting: 0, active: 0, completed: 0, failed: 0, delayed: 0, paused: false, oldestWaitingAgeMs: null };
       }
+    }));
+  }
+
+  /**
+   * How long an admin read waits for Redis before giving up. The connection is
+   * created with `maxRetriesPerRequest: null` (BullMQ requires it), so while
+   * Redis is unreachable a command never fails: it waits for the connection
+   * to come back. Without a deadline an outage would hang the console exactly
+   * when an operator needs it.
+   */
+  private adminReadDeadlineMs = 2_500;
+
+  private withAdminDeadline<T>(work: Promise<T>): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("queue read timed out")), this.adminReadDeadlineMs);
+    });
+    return Promise.race([work, deadline]).finally(() => clearTimeout(timer));
+  }
+
+  /**
+   * After the first failed attempt the connection reports `reconnecting`.
+   * From then on a read would only join the connection's offline queue and
+   * run later, when Redis returns, so refuse it right away instead.
+   */
+  private refuseWhileRedisIsDown(): void {
+    const status = (this.connection as { status?: string } | undefined)?.status;
+    if (status === "reconnecting" || status === "close" || status === "end") {
+      throw new Error(`redis is ${status}`);
     }
-    return out;
   }
 
   /** `retryable` is whether the admin plane may retry this job kind (§198) — the same allow-list `adminRetryJob` enforces. */
@@ -178,7 +209,8 @@ export class QueueService implements OnModuleDestroy {
     id: string; kind: string; retryable: boolean; attemptsMade: number; failedReason: string;
   }>> {
     const q = this.adminQueue(name);
-    const jobs = await q.getFailed(0, Math.min(limit, 100) - 1);
+    this.refuseWhileRedisIsDown();
+    const jobs = await this.withAdminDeadline(q.getFailed(0, Math.min(limit, 100) - 1));
     return jobs.map((j) => {
       const kind = typeof (j.data as { kind?: unknown })?.kind === "string" ? (j.data as { kind: string }).kind : j.name;
       return {
