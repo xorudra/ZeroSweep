@@ -19,11 +19,12 @@ export default function Page() {
   const [data, setData] = useState<Explorer | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [scanType, setScanType] = useState("vapt");
   const load = () => apiFetch<Explorer>("/vulnerability-intelligence/sbom").then(setData).catch((e: unknown) => setError(e instanceof ApiError ? e.message : "Could not load the SBOM explorer."));
   useEffect(() => { load(); }, []);
   const correlate = async () => {
-    const res = await apiFetch<{ components: number; matchesCreated: number; confirmed: number; potential: number }>("/vulnerability-intelligence/sbom/correlate", { method: "POST", body: "{}" }).catch(() => null);
-    setNotice(res ? `Correlation complete: ${res.components} components evaluated · ${res.confirmed} confirmed · ${res.potential} potential.` : "Correlation failed — check your role permissions.");
+    const res = await apiFetch<{ components: number; matchesCreated: number; confirmed: number; potential: number; scanType: string }>(`/vulnerability-intelligence/sbom/correlate?scanType=${scanType}`, { method: "POST", body: "{}" }).catch(() => null);
+    setNotice(res ? `Correlation complete (${res.scanType.toUpperCase()} — full corpus for this scan type): ${res.components} components evaluated · ${res.confirmed} confirmed · ${res.potential} potential.` : "Correlation failed — check your role permissions.");
     load();
   };
   if (error) return <EmptyState title="SBOM explorer unavailable" body={error} />;
@@ -35,6 +36,19 @@ export default function Page() {
         <Badge tone="CRITICAL">Confirmed matches: {data.totals.confirmed}</Badge>
         <Badge>Potential matches: {data.totals.potential}</Badge>
         <Badge>Unknown: {data.totals.unknown}</Badge>
+        <label className="flex items-center gap-1 text-sm text-slate-300">
+          Scan category
+          <select className="rounded bg-slate-800 px-2 py-1 text-sm text-slate-100" value={scanType} onChange={(e) => setScanType(e.target.value)}>
+            <option value="vapt">VAPT — full scan (everything)</option>
+            <option value="webpt">Web PT</option>
+            <option value="apipt">API PT</option>
+            <option value="networkpt">Network PT</option>
+            <option value="mobilept">Mobile PT</option>
+            <option value="cloudpt">Cloud PT</option>
+            <option value="containerpt">Container / K8s PT</option>
+            <option value="codept">Code PT / SAST</option>
+          </select>
+        </label>
         <button className="rounded bg-sky-600 px-3 py-1 text-sm text-white" onClick={correlate}>Run correlation</button>
         {notice ? <span className="text-sm text-slate-300">{notice}</span> : null}
       </div>

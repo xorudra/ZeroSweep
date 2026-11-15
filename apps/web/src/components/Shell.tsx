@@ -77,6 +77,7 @@ const GROUPS: NavGroup[] = [
   {
     label: "Vulnerabilities", icon: BugIcon, items: [
       { href: "/vulnerabilities", label: "Vulnerabilities" }, { href: "/vulnerabilities/intelligence", label: "Vuln Intelligence" },
+      { href: "/vulnerabilities/categories", label: "CVE Categories" },
       { href: "/vulnerabilities/remediation", label: "Remediation Queue" }, { href: "/vulnerabilities/kev", label: "KEV Console" },
       { href: "/vulnerabilities/epss", label: "EPSS Console" }, { href: "/vulnerabilities/patches", label: "Patch Intelligence" },
       { href: "/software/sbom", label: "SBOM Explorer" }, { href: "/remediation", label: "Remediation" },
