@@ -84,16 +84,35 @@ export class ControlService {
     const items = await this.prisma.securityControl.findMany({
       where: { workspaceId }, orderBy: { code: "asc" },
     });
-    const enriched = [];
-    for (const c of items) {
-      const owners = await this.prisma.controlOwner.findMany({ where: { workspaceId, controlId: c.id } });
-      const tests = await this.prisma.controlTest.findMany({ where: { workspaceId, controlId: c.id } });
-      const mappings = await this.prisma.controlFrameworkMapping.findMany({ where: { workspaceId, controlId: c.id } });
-      const lastEvaluation = await this.prisma.controlEvaluation.findFirst({
-        where: { workspaceId, controlId: c.id }, orderBy: { evaluatedAt: "desc" },
-      });
-      enriched.push({ ...c, owners, tests, mappingCount: mappings.length, lastEvaluation });
-    }
+    // Batched enrichment (speed fix 2026-11-15): the old loop ran 4
+    // sequential queries PER control — with a full catalog that was
+    // hundreds of round trips and a 7-8s page. One query per related
+    // table, grouped in memory; the response shape is unchanged.
+    const controlIds = items.map((c) => c.id);
+    const [allOwners, allTests, allMappings, allEvaluations] = controlIds.length
+      ? await Promise.all([
+          this.prisma.controlOwner.findMany({ where: { workspaceId, controlId: { in: controlIds } } }),
+          this.prisma.controlTest.findMany({ where: { workspaceId, controlId: { in: controlIds } } }),
+          this.prisma.controlFrameworkMapping.findMany({ where: { workspaceId, controlId: { in: controlIds } } }),
+          this.prisma.controlEvaluation.findMany({ where: { workspaceId, controlId: { in: controlIds } }, orderBy: { evaluatedAt: "desc" } }),
+        ])
+      : [[], [], [], []];
+    const byControl = (rows: { controlId: string }[]) => {
+      const map = new Map<string, typeof rows>();
+      for (const r of rows) { const arr = map.get(r.controlId); if (arr) arr.push(r); else map.set(r.controlId, [r]); }
+      return map;
+    };
+    const ownersBy = byControl(allOwners as { controlId: string }[]);
+    const testsBy = byControl(allTests as { controlId: string }[]);
+    const mappingsBy = byControl(allMappings as { controlId: string }[]);
+    const evalsBy = byControl(allEvaluations as { controlId: string }[]);
+    const enriched = items.map((c) => ({
+      ...c,
+      owners: ownersBy.get(c.id) ?? [],
+      tests: testsBy.get(c.id) ?? [],
+      mappingCount: (mappingsBy.get(c.id) ?? []).length,
+      lastEvaluation: (evalsBy.get(c.id) ?? [])[0] ?? null,
+    }));
     return { items: enriched, total: enriched.length };
   }
 
