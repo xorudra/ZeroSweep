@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { PageHeader } from "@/components/Shell";
 import { Badge, Card, EmptyState } from "@zerosweep/ui";
@@ -30,6 +30,7 @@ export default function Page() {
   const [scope, setScope] = useState<{ kind: "scanType" | "category"; slug: string; name: string } | null>(null);
   const [list, setList] = useState<CveList | null>(null);
   const [listError, setListError] = useState<string | null>(null);
+  const resultRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     apiFetch<Overview>("/vulnerability-intelligence/categories").then(setData).catch((e: unknown) => setError(e instanceof ApiError ? e.message : "Could not load CVE categories."));
@@ -42,6 +43,13 @@ export default function Page() {
     apiFetch<CveList>(`/vulnerability-intelligence/cves?${param}&pageSize=25`)
       .then(setList)
       .catch((e: unknown) => setListError(e instanceof ApiError ? e.message : "Could not load this category."));
+  }, [scope]);
+
+  // Bring the result card into view when a scope is picked — it used
+  // to render at the bottom of a long page, so a tap looked dead on a
+  // phone (owner-approved fix 2026-11-16).
+  useEffect(() => {
+    if (scope) resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [scope]);
 
   if (error) return <EmptyState title="CVE categories unavailable" body={error} />;
@@ -92,6 +100,34 @@ export default function Page() {
           ))}
         </div>
       </Card>
+      {scope ? (
+        <div ref={resultRef}>
+          <Card>
+            <h3 className="text-sm font-semibold text-slate-200">{scope.name} — most recently updated</h3>
+            {listError ? <p className="mt-1 text-sm text-red-300">{listError}</p> : null}
+            {!list && !listError ? <p className="mt-1 text-sm text-slate-400">Loading…</p> : null}
+            {list ? (
+              <>
+                <p className="mt-1 text-sm text-slate-400">
+                  {list.total.toLocaleString()} CVEs in this scope across the full corpus. Showing the {list.items.length} most recently updated.
+                </p>
+                <ul className="mt-2 space-y-2 text-sm text-slate-300">
+                  {list.items.map((i) => (
+                    <li key={i.cveId}>
+                      <Link className="text-sky-300 hover:underline" href={`/vulnerabilities/cve/${i.cveId}`}>{i.cveId}</Link>
+                      {i.cvss !== null ? <>{" "}<Badge tone={i.cvss >= 9 ? "CRITICAL" : i.cvss >= 7 ? "HIGH" : undefined}>CVSS {i.cvss}</Badge></> : null}
+                      {i.kevListed ? <>{" "}<Badge tone="CRITICAL">KEV</Badge></> : null}
+                      {i.epss !== null ? ` · EPSS ${i.epss.toFixed(3)}` : ""}
+                      {i.publishedAt ? ` · published ${i.publishedAt.slice(0, 10)}` : ""}
+                      <br /><span className="text-slate-500">{i.description.slice(0, 180)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
+          </Card>
+        </div>
+      ) : null}
       <Card>
         <h3 className="text-sm font-semibold text-slate-200">Weakness categories</h3>
         <div className="mt-3 grid gap-2 md:grid-cols-2">
@@ -107,32 +143,6 @@ export default function Page() {
           ))}
         </div>
       </Card>
-      {scope ? (
-        <Card>
-          <h3 className="text-sm font-semibold text-slate-200">{scope.name} — most recently updated</h3>
-          {listError ? <p className="mt-1 text-sm text-red-300">{listError}</p> : null}
-          {!list && !listError ? <p className="mt-1 text-sm text-slate-400">Loading…</p> : null}
-          {list ? (
-            <>
-              <p className="mt-1 text-sm text-slate-400">
-                {list.total.toLocaleString()} CVEs in this scope across the full corpus. Showing the {list.items.length} most recently updated.
-              </p>
-              <ul className="mt-2 space-y-2 text-sm text-slate-300">
-                {list.items.map((i) => (
-                  <li key={i.cveId}>
-                    <Link className="text-sky-300 hover:underline" href={`/vulnerabilities/cve/${i.cveId}`}>{i.cveId}</Link>
-                    {i.cvss !== null ? <>{" "}<Badge tone={i.cvss >= 9 ? "CRITICAL" : i.cvss >= 7 ? "HIGH" : undefined}>CVSS {i.cvss}</Badge></> : null}
-                    {i.kevListed ? <>{" "}<Badge tone="CRITICAL">KEV</Badge></> : null}
-                    {i.epss !== null ? ` · EPSS ${i.epss.toFixed(3)}` : ""}
-                    {i.publishedAt ? ` · published ${i.publishedAt.slice(0, 10)}` : ""}
-                    <br /><span className="text-slate-500">{i.description.slice(0, 180)}</span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : null}
-        </Card>
-      ) : null}
     </>
   );
 }
