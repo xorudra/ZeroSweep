@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "MobileTestDevice" ALTER COLUMN "ownership" SET DEFAULT 'ZEROSWEEP_MANAGED';
