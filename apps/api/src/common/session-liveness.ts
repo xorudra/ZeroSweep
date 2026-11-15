@@ -27,6 +27,79 @@ export async function sessionPolicyFor(
   );
 }
 
+/** The shared expiry evaluation (revoked / absolute / idle) used by both
+ *  the strict per-request check and the parallel request loader. */
+export function sessionExpiryReason(
+  session: { createdAt: unknown; lastSeenAt: unknown; revokedAt?: unknown },
+  policy: { idleMinutes: number; absoluteMinutes: number },
+  nowMs: number,
+): string | null {
+  return sessionExpired({
+    createdAtMs: new Date(session.createdAt as Date).getTime(),
+    lastSeenAtMs: new Date(session.lastSeenAt as Date).getTime(),
+    idleMinutes: policy.idleMinutes,
+    absoluteMinutes: policy.absoluteMinutes,
+    revokedAtMs: session.revokedAt ? new Date(session.revokedAt as Date).getTime() : null,
+  }, nowMs);
+}
+
+const TOUCH_INTERVAL_MS = 30_000;
+const lastTouchBySession = new Map<string, number>();
+
+/**
+ * Slide a session's idle window, at most once per 30s per session per
+ * process. The liveness READ still happens on every request (revocation
+ * and expiry bite immediately); only the lastSeenAt WRITE is throttled.
+ * On a database whose every round trip costs ~250ms (Mumbai app server,
+ * US-region database) a write per request per user is pure overhead:
+ * the idle window is 30 minutes, so a 30s touch granularity changes
+ * nothing observable.
+ */
+export async function touchSessionThrottled(prisma: PrismaClientLike, sessionId: string, nowMs: number): Promise<void> {
+  const last = lastTouchBySession.get(sessionId) ?? 0;
+  if (nowMs - last < TOUCH_INTERVAL_MS) return;
+  lastTouchBySession.set(sessionId, nowMs);
+  await prisma.userSession.update({ where: { id: sessionId }, data: { lastSeenAt: new Date(nowMs) } });
+}
+
+/**
+ * Parallel loader for the JWT strategy (speed pass 2026-11-15). The
+ * old chain ran session → policy → touch → user → membership strictly
+ * sequentially; at ~250ms per database round trip that alone cost
+ * ~1.5s on EVERY authenticated request. The four reads are independent
+ * (all keyed by claims in the signed token), so they now run in one
+ * wave; every validation rule and failure mode is unchanged, including
+ * the org binding: a session whose organization differs from the
+ * token's is refused, which minted tokens never trigger.
+ */
+export async function loadRequestUser(
+  prisma: PrismaClientLike,
+  payload: { sub: string; organizationId: string; sid: string },
+  nowMs: number = Date.now(),
+): Promise<{ user: Record<string, unknown>; membership: Record<string, unknown> }> {
+  const [session, policyRow, user, membership] = await Promise.all([
+    prisma.userSession.findUnique({ where: { id: payload.sid } }),
+    prisma.organizationSecurityPolicy.findUnique({ where: { organizationId: payload.organizationId } }),
+    prisma.user.findUnique({ where: { id: payload.sub } }),
+    prisma.membership.findFirst({ where: { userId: payload.sub, organizationId: payload.organizationId, status: "ACTIVE" } }),
+  ]);
+  if (!session || (session.userId as string) !== payload.sub || (session.organizationId as string) !== payload.organizationId) {
+    throw new UnauthorizedException("Session is not active");
+  }
+  const policy = clampSessionPolicy(
+    (policyRow?.sessionIdleMinutes as number) ?? 30,
+    (policyRow?.sessionAbsoluteMinutes as number) ?? 720,
+  );
+  const expired = sessionExpiryReason(session as never, policy, nowMs);
+  if (expired) throw new UnauthorizedException(`Session ${expired.toLowerCase().replace("_", " ")}`);
+  await touchSessionThrottled(prisma, payload.sid, nowMs);
+  if (!user || !(user.isActive as boolean) || ["SUSPENDED", "DEACTIVATED"].includes(user.status as string)) {
+    throw new UnauthorizedException();
+  }
+  if (!membership) throw new UnauthorizedException();
+  return { user: user as Record<string, unknown>, membership: membership as Record<string, unknown> };
+}
+
 /** Throws UnauthorizedException unless the named session exists, belongs
  *  to the named user, and is neither revoked nor past its absolute/idle
  *  windows. On success the session's idle window slides (lastSeenAt). */
@@ -40,14 +113,8 @@ export async function assertSessionLive(
   if (!session || (session.userId as string) !== userId) {
     throw new UnauthorizedException("Session is not active");
   }
-  const { idleMinutes, absoluteMinutes } = await sessionPolicyFor(prisma, session.organizationId as string);
-  const expired = sessionExpired({
-    createdAtMs: new Date(session.createdAt as Date).getTime(),
-    lastSeenAtMs: new Date(session.lastSeenAt as Date).getTime(),
-    idleMinutes,
-    absoluteMinutes,
-    revokedAtMs: session.revokedAt ? new Date(session.revokedAt as Date).getTime() : null,
-  }, nowMs);
+  const policy = await sessionPolicyFor(prisma, session.organizationId as string);
+  const expired = sessionExpiryReason(session as never, policy, nowMs);
   if (expired) throw new UnauthorizedException(`Session ${expired.toLowerCase().replace("_", " ")}`);
   await prisma.userSession.update({ where: { id: sessionId }, data: { lastSeenAt: new Date(nowMs) } });
 }
