@@ -7,7 +7,7 @@ import { Badge, Card, EmptyState } from "@zerosweep/ui";
 import { apiFetch, ApiError } from "@/lib/api-client";
 
 interface SbomRow { id: string; format: string; specVersion: string; artifactRef: string | null; componentCount: number; createdAt: string; confirmedMatches: number; potentialMatches: number }
-interface ComponentRow { id: string; name: string; version?: string; ecosystem: string; purl: string; scope: string; bindingLabel: string; confirmedVulnerabilities: number; potentialVulnerabilities: number; unknownVulnerabilities: number }
+interface ComponentRow { id: string; name: string; version?: string; ecosystem: string; purl: string; scope: string; bindingLabel: string; manual?: boolean; confirmedVulnerabilities: number; potentialVulnerabilities: number; unknownVulnerabilities: number }
 interface Explorer { sboms: SbomRow[]; components: ComponentRow[]; totals: { confirmed: number; potential: number; unknown: number } }
 
 /**
@@ -20,6 +20,26 @@ export default function Page() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [scanType, setScanType] = useState("vapt");
+  const [newName, setNewName] = useState("");
+  const [newVersion, setNewVersion] = useState("");
+  const [adding, setAdding] = useState(false);
+  const addSoftware = async () => {
+    if (!newName.trim()) return;
+    setAdding(true);
+    const res = await apiFetch<{ name: string; version?: string }>("/vulnerability-intelligence/components", { method: "POST", body: JSON.stringify({ name: newName.trim(), version: newVersion.trim() || undefined }) }).catch(() => null);
+    setAdding(false);
+    if (res) {
+      setNotice(`Added ${res.name}${res.version ? `@${res.version}` : ""} to your software list — run a correlation to check it against the CVE library.`);
+      setNewName(""); setNewVersion("");
+      load();
+    } else {
+      setNotice("Could not add that software — check your role permissions.");
+    }
+  };
+  const removeSoftware = async (componentId: string) => {
+    await apiFetch(`/vulnerability-intelligence/components/${componentId}`, { method: "DELETE" }).catch(() => null);
+    load();
+  };
   const load = () => apiFetch<Explorer>("/vulnerability-intelligence/sbom").then(setData).catch((e: unknown) => setError(e instanceof ApiError ? e.message : "Could not load the SBOM explorer."));
   useEffect(() => { load(); }, []);
   const correlate = async () => {
@@ -61,8 +81,17 @@ export default function Page() {
         )}
       </Card>
       <Card>
+        <h3 className="text-sm font-semibold text-slate-200">Add software</h3>
+        <p className="mt-1 text-sm text-slate-500">Add the software you run by hand, then run a correlation above to check it against the full CVE library. Software detected by target scans appears here on its own.</p>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <input className="rounded bg-slate-800 px-2 py-1 text-sm text-slate-100 placeholder:text-slate-500" placeholder="Name, e.g. Tomcat" value={newName} onChange={(e) => setNewName(e.target.value)} />
+          <input className="w-36 rounded bg-slate-800 px-2 py-1 text-sm text-slate-100 placeholder:text-slate-500" placeholder="Version, e.g. 9.0.85" value={newVersion} onChange={(e) => setNewVersion(e.target.value)} />
+          <button className="rounded bg-sky-600 px-3 py-1 text-sm text-white disabled:opacity-50" disabled={adding || !newName.trim()} onClick={addSoftware}>{adding ? "Adding…" : "Add"}</button>
+        </div>
+      </Card>
+      <Card>
         <h3 className="text-sm font-semibold text-slate-200">Components</h3>
-        {data.components.length === 0 ? <p className="mt-1 text-sm text-slate-500">No components in this workspace's inventory.</p> : (
+        {data.components.length === 0 ? <p className="mt-1 text-sm text-slate-500">No components in this workspace's inventory yet — add software above, or run a CVE check on a finished scan.</p> : (
           <ul className="mt-2 space-y-1 text-sm text-slate-300">
             {data.components.map((c) => (
               <li key={c.id}>
@@ -70,6 +99,7 @@ export default function Page() {
                 {" · "}{c.ecosystem} · {c.scope} · from {c.bindingLabel}
                 {c.confirmedVulnerabilities > 0 ? <> · <Badge tone="CRITICAL">{c.confirmedVulnerabilities} confirmed</Badge></> : null}
                 {c.potentialVulnerabilities > 0 ? <> · <Badge>{c.potentialVulnerabilities} potential</Badge></> : null}
+                {c.manual ? <> · <button className="text-slate-400 underline hover:text-slate-200" onClick={() => removeSoftware(c.id)}>Remove</button></> : null}
               </li>
             ))}
           </ul>

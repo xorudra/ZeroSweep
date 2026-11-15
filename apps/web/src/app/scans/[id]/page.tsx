@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { PageHeader } from "@/components/Shell";
-import { api, ApiError } from "@/lib/api-client";
+import { api, apiFetch, ApiError } from "@/lib/api-client";
 import { Badge, Card, EmptyState } from "@zerosweep/ui";
 
 /**
@@ -127,6 +127,9 @@ export default function Page() {
   const [events, setEvents] = useState<ScanEvent[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [cveType, setCveType] = useState<string>("vapt");
+  const [cveBusy, setCveBusy] = useState(false);
+  const [cveNotice, setCveNotice] = useState<string | null>(null);
   const [, setTick] = useState(0);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const poll = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -164,6 +167,19 @@ export default function Page() {
     document.addEventListener("visibilitychange", resync);
     return () => { if (poll.current) clearInterval(poll.current); document.removeEventListener("visibilitychange", resync); };
   }, [load]);
+
+  useEffect(() => {
+    const profile = scan?.assessment?.profile;
+    if (!profile) return;
+    const map: Record<string, string> = {
+      PASSIVE_RECON: "webpt", WEB_BASELINE: "webpt", WEB_COMPREHENSIVE: "webpt",
+      API_ASSESSMENT: "apipt",
+      NETWORK_ASSESSMENT: "networkpt", NETWORK_DISCOVERY: "networkpt", NETWORK_BASELINE: "networkpt", NETWORK_COMPREHENSIVE: "networkpt", NETWORK_INTERNAL: "networkpt",
+      MOBILE: "mobilept", CLOUD: "cloudpt", CONTAINER: "containerpt",
+      SOURCE_CODE: "codept", SOURCE_BASELINE: "codept", SOURCE_COMPREHENSIVE: "codept", SECRETS_ONLY: "codept",
+    };
+    if (map[profile]) setCveType(map[profile]);
+  }, [scan?.assessment?.profile]);
 
   useEffect(() => {
     if (scan && TERMINAL.has(scan.status)) {
@@ -260,6 +276,48 @@ export default function Page() {
               <p className="mt-1 text-xs text-slate-500">
                 Duration {elapsed(scan)} · stages completed {(scan.stages ?? []).filter((s) => s.status === "COMPLETED").length} of {(scan.stages ?? []).length}
               </p>
+            </Card>
+          )}
+
+          {TERMINAL.has(scan.status) && (
+            <Card>
+              <h3 className="text-sm font-semibold text-slate-900">CVE check for this scan</h3>
+              <p className="mt-1 text-sm text-slate-600">
+                Checks the software detected on this target against the chosen scan type's full CVE list.
+                VAPT checks everything (425,000+ CVEs). If the scan stored no software, the check reads the
+                target's public page itself to identify what it runs.
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <select className="rounded bg-slate-800 px-2 py-1 text-sm text-slate-100" value={cveType} onChange={(e) => setCveType(e.target.value)}>
+                  <option value="vapt">VAPT — full scan (everything)</option>
+                  <option value="webpt">Web PT</option>
+                  <option value="apipt">API PT</option>
+                  <option value="networkpt">Network PT</option>
+                  <option value="mobilept">Mobile PT</option>
+                  <option value="cloudpt">Cloud PT</option>
+                  <option value="containerpt">Container / K8s PT</option>
+                  <option value="codept">Code PT / SAST</option>
+                </select>
+                <button
+                  className="rounded bg-sky-600 px-3 py-1 text-sm text-white disabled:opacity-50"
+                  disabled={cveBusy}
+                  onClick={async () => {
+                    setCveBusy(true);
+                    try {
+                      const res = await apiFetch<{ technologies: number; fingerprint: string; confirmed: number; potential: number; scanType: string }>(`/vulnerability-intelligence/scans/${id}/correlate?scanType=${cveType}`, { method: "POST", body: "{}" });
+                      setCveNotice(res.technologies === 0
+                        ? "No software could be detected on this target, so there was nothing to check."
+                        : `Checked ${res.technologies} detected ${res.technologies === 1 ? "technology" : "technologies"} (${res.fingerprint === "live" ? "fingerprinted just now" : "recorded by the scan"}) against ${res.scanType.toUpperCase()}: ${res.confirmed} confirmed · ${res.potential} potential. Matches are listed in the SBOM Explorer.`);
+                    } catch {
+                      setCveNotice("CVE check failed — check your role permissions.");
+                    } finally {
+                      setCveBusy(false);
+                    }
+                  }}
+                >{cveBusy ? "Checking…" : "Run CVE check"}</button>
+                <Link className="text-sm text-sky-700 hover:underline" href="/software/sbom">SBOM Explorer</Link>
+              </div>
+              {cveNotice ? <p className="mt-2 text-sm text-slate-600">{cveNotice}</p> : null}
             </Card>
           )}
 
