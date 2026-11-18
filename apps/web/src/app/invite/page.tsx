@@ -19,6 +19,7 @@ function InviteForm() {
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [ageConfirmed, setAgeConfirmed] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -30,7 +31,12 @@ function InviteForm() {
     try {
       await apiFetch("/invitations/accept", {
         method: "POST",
-        body: JSON.stringify({ token: token.trim(), name: name.trim(), password, ageConfirmed }),
+        // F26 consent record: the tick above is the acceptance; the
+        // version accepted is sent explicitly so the API can persist
+        // exactly what was agreed to. Keep in sync with
+        // CURRENT_TERMS_VERSION in @zerosweep/validation (same pattern
+        // as api-client's register call).
+        body: JSON.stringify({ token: token.trim(), name: name.trim(), password, ageConfirmed, termsAccepted, termsVersion: "2026-10-10" }),
       });
       setDone(true);
     } catch (err) {
@@ -75,8 +81,14 @@ function InviteForm() {
                 <input type="checkbox" checked={ageConfirmed} onChange={(e) => setAgeConfirmed(e.target.checked)} required style={{ marginTop: "0.2rem" }} />
                 I confirm I am 18 years or older
               </label>
+              <label style={{ display: "flex", gap: "0.5rem", alignItems: "flex-start", fontSize: "0.8rem", color: "#bbb", lineHeight: 1.5, textAlign: "left", cursor: "pointer" }}>
+                <input type="checkbox" checked={termsAccepted} onChange={(e) => setTermsAccepted(e.target.checked)} required style={{ marginTop: "0.2rem" }} />
+                <span>
+                  I agree to the <Link href="/legal/terms" style={{ color: "#bbb", textDecoration: "underline" }}>Terms of Service</Link> and <Link href="/legal/privacy" style={{ color: "#bbb", textDecoration: "underline" }}>Privacy Policy</Link>
+                </span>
+              </label>
               {error ? <p role="alert" style={{ margin: 0, fontSize: "0.85rem", color: "#fca5a5", textAlign: "left" }}>{error}</p> : null}
-              <button type="submit" style={{ ...primaryBtn, opacity: busy || !ageConfirmed ? 0.6 : 1 }} disabled={busy || !ageConfirmed}>{busy ? "Creating account…" : "Create my account"}</button>
+              <button type="submit" style={{ ...primaryBtn, opacity: busy || !ageConfirmed || !termsAccepted ? 0.6 : 1 }} disabled={busy || !ageConfirmed || !termsAccepted}>{busy ? "Creating account…" : "Create my account"}</button>
               <p style={{ margin: 0, fontSize: "0.75rem", color: "#888", lineHeight: 1.5 }}>
                 By accepting you agree to the <Link href="/legal/terms" style={{ color: "#bbb", textDecoration: "underline" }}>Terms of Service</Link> and <Link href="/legal/privacy" style={{ color: "#bbb", textDecoration: "underline" }}>Privacy Policy</Link> — and that you will only assess targets you own or are authorized to test.
               </p>

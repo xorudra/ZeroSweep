@@ -4,6 +4,7 @@ import {
   DEFAULT_PASSWORD_POLICY, emailDomain, evaluatePassword, normalizeEmail, randomToken, sha256Hex,
 } from "@zerosweep/security-sdk";
 import { ROLES } from "@zerosweep/types";
+import { CURRENT_TERMS_VERSION } from "@zerosweep/validation";
 import { PRISMA, type PrismaClientLike } from "../../../prisma/prisma.module";
 import { AuditService } from "../../audit/audit.service";
 import type { RequestUser } from "../../../common/decorators/auth.decorators";
@@ -274,7 +275,7 @@ export class GovernanceService {
 
   /** Accept an invitation (§63–65): token is single-use + hashed; expired
    *  invitations can never be accepted. Creates the user if needed. */
-  async acceptInvitation(token: string, body: { name?: string; password?: string; ageConfirmed?: boolean }) {
+  async acceptInvitation(token: string, body: { name?: string; password?: string; ageConfirmed?: boolean; termsAccepted?: boolean; termsVersion?: string }) {
     const invitation = await this.prisma.organizationInvitation.findUnique({ where: { tokenHash: sha256Hex(token) } });
     if (!invitation || invitation.status !== "PENDING") throw new BadRequestException("Invitation is invalid or already used");
     if (new Date(invitation.expiresAt as Date).getTime() < Date.now()) {
@@ -285,20 +286,35 @@ export class GovernanceService {
     // creation-side rank cap must not mint a membership at a bogus role.
     assertValidRole(invitation.role);
     let user = await this.prisma.user.findUnique({ where: { normalizedEmail: invitation.normalizedEmail } });
+    let createdAccount = false;
     if (!user) {
       // Age gate (DPDP): creating an account requires an explicit 18+
       // confirmation. Checked before the invitation is consumed, so a
       // refusal never burns the single-use token. Existing accounts
       // accepting another invitation are not re-gated.
       if (body.ageConfirmed !== true) throw new BadRequestException("You must confirm you are 18 years or older to create an account");
+      // Terms gate (Launch Safety F26, DPDP consent record): creating an
+      // account also requires explicit acceptance of the CURRENT Terms
+      // of Service and Privacy Policy version — the same consent the
+      // register path records. Checked before the token is consumed, for
+      // the same reason as the age gate; existing accounts are not
+      // re-gated and their stored consent record is never overwritten.
+      if (body.termsAccepted !== true || body.termsVersion !== CURRENT_TERMS_VERSION) {
+        throw new BadRequestException("You must accept the current Terms of Service and Privacy Policy to create an account");
+      }
       if (!body.password) throw new BadRequestException("A password is required to create the account");
       await this.assertPasswordAllowed(invitation.organizationId as string, body.password);
       user = await this.prisma.user.create({
         data: {
           email: invitation.email, normalizedEmail: invitation.normalizedEmail, name: body.name ?? invitation.email,
           passwordHash: await bcrypt.hash(body.password, 12), status: "ACTIVE",
+          // F26: persist exactly what was agreed to, and when — the
+          // invite path is the only live account-creation route, so a
+          // null here would mean no consent evidence exists at all.
+          termsAcceptedAt: new Date(), termsVersion: body.termsVersion,
         },
       });
+      createdAccount = true;
     }
     const membership = await this.prisma.membership.findFirst({ where: { userId: user.id, organizationId: invitation.organizationId } });
     if (!membership) {
@@ -313,7 +329,7 @@ export class GovernanceService {
       }
     }
     await this.prisma.organizationInvitation.update({ where: { id: invitation.id }, data: { status: "ACCEPTED", acceptedAt: new Date() } });
-    await this.audit.record({ actorId: user.id as string, organizationId: invitation.organizationId as string, action: "INVITATION_ACCEPTED", resourceType: "OrganizationInvitation", resourceId: invitation.id as string });
+    await this.audit.record({ actorId: user.id as string, organizationId: invitation.organizationId as string, action: "INVITATION_ACCEPTED", resourceType: "OrganizationInvitation", resourceId: invitation.id as string, metadata: createdAccount ? { termsVersion: body.termsVersion, ageConfirmed: true } : undefined });
     return { accepted: true, userId: user.id, organizationId: invitation.organizationId };
   }
 
