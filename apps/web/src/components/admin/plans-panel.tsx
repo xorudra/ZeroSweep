@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
+import { cn } from "@/lib/utils";
 import { AuditNote, Def } from "./commercial-bits";
 import { LIST_CAP, type CommercialData } from "./commercial-data";
 import {
@@ -69,7 +70,7 @@ export function PlansPanel({ data }: { data: CommercialData }) {
           />
           <Section state={data.plans} bare inset onRetry={data.reload.plans} loading={<Skeleton className="h-[220px]" />}>
             {({ items }) => items.length === 0 ? (
-              <div className="px-5 pb-5"><EmptyBlock title="No plans yet">No plans exist on this deployment. Create the first one with “New plan…”.</EmptyBlock></div>
+              <div className="px-5 pb-5"><EmptyBlock title="No plans yet" action={<Button onClick={() => { setCreating(true); setNotice(null); }}>New plan…</Button>} /></div>
             ) : (
               <TableWrap label="Plans" minWidth={320}>
                 <thead><tr><Th>Plan</Th><Th>Status</Th><Th>Version</Th></tr></thead>
@@ -83,7 +84,7 @@ export function PlansPanel({ data }: { data: CommercialData }) {
                             type="button"
                             aria-pressed={open}
                             onClick={() => { setSelected(p.id); setCreating(false); }}
-                            className="block min-h-[40px] w-full text-left"
+                            className="block min-h-10 w-full text-left"
                           >
                             <span className="block font-medium text-zs-text">{p.name}</span>
                             <Mono className="text-zs-dim">{p.code}</Mono>
@@ -222,7 +223,7 @@ function PlanDetail({
             </tbody>
           </TableWrap>
         ) : (
-          <div className="px-5 pb-5"><EmptyBlock title="This plan has no version">Create one with “New version…”.</EmptyBlock></div>
+          <div className="px-5 pb-5"><EmptyBlock title="This plan has no version" action={<Button onClick={data.reload.plans}>Check again</Button>}>The API returned no version for this plan.</EmptyBlock></div>
         )}
         <p className="px-5 pb-5 pt-3 text-xs leading-relaxed text-zs-dim">{QUOTA_ENFORCEMENT_NOTE}</p>
       </Card>
@@ -231,11 +232,11 @@ function PlanDetail({
         <CardHead id="h-ents" title="Entitlements" sub="The features this plan version switches on." />
         {ents ? (
           ents.length === 0 ? (
-            <div className="mt-3"><EmptyBlock title="No entitlements">This version switches no feature on.</EmptyBlock></div>
+            <div className="mt-3"><EmptyBlock title="No entitlements" action={<Button onClick={() => setPending("version")}>New version…</Button>}>This version switches no feature on.</EmptyBlock></div>
           ) : (
             <ul aria-label={`Entitlements of ${plan.code}`} className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-x-4 gap-y-2 text-[13px]">
               {[...ents].sort((a, b) => Number(b.enabled) - Number(a.enabled) || a.featureKey.localeCompare(b.featureKey)).map((e) => (
-                <li key={e.featureKey} className={"flex items-start gap-3 " + (e.enabled ? "text-zs-text" : "text-zs-dim")}>
+                <li key={e.featureKey} className={cn("flex items-start gap-3", e.enabled ? "text-zs-text" : "text-zs-dim")}>
                   <Dot tone={e.enabled ? "ok" : "neutral"} className="mt-1.5" />
                   <span>
                     {featureLabel(e.featureKey)}
@@ -499,12 +500,12 @@ function VersionEditor({
         <legend className="mb-1 text-xs font-medium text-zs-muted">Entitlements <span className="font-normal text-zs-dim">— tick the features this version switches on</span></legend>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-x-4 gap-y-1">
           {features.map((f) => (
-            <label key={f.key} className="flex min-h-[36px] items-start gap-3 py-2 text-[13px] text-zs-text">
+            <label key={f.key} className="flex min-h-9 items-start gap-3 py-2 text-[13px] text-zs-text">
               <input
                 type="checkbox"
                 checked={on[f.key] ?? false}
                 onChange={(e) => setOn((s) => ({ ...s, [f.key]: e.target.checked }))}
-                className="mt-0.5 h-4 w-4 flex-none accent-zs-accent"
+                className="mt-0.5 size-4 flex-none accent-zs-accent"
               />
               <span>
                 {f.displayName}

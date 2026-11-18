@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent, type ReactNode } from "react";
+import { cn } from "@/lib/utils";
 import { Button, Callout, Field, TextArea, TextInput } from "./primitives";
 
 /**
@@ -41,10 +42,7 @@ export function ConfirmPanel({
     <form
       onSubmit={submit}
       aria-label={title}
-      className={
-        "grid gap-3 rounded-lg border bg-zs-inset p-4 " +
-        (variant === "danger" ? "border-zs-err/40" : "border-zs-ctl")
-      }
+      className={cn("grid gap-3 rounded-lg border bg-zs-inset p-4", variant === "danger" ? "border-zs-err/40" : "border-zs-ctl")}
     >
       <p className="text-[13px] font-medium text-zs-text">{title}</p>
       {children ? <div className="text-[13px] leading-relaxed text-zs-muted">{children}</div> : null}

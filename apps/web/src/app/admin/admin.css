@@ -46,15 +46,10 @@
   outline-offset: 2px;
 }
 
-/* loading placeholders */
+/* loading placeholders: flat blocks that mirror the layout they stand in for (no gradient, no animation) */
 .zs-sk {
   border-radius: 8px;
-  background: linear-gradient(90deg, rgb(var(--zs-line2)) 25%, rgb(var(--zs-hover)) 50%, rgb(var(--zs-line2)) 75%) 0 0 / 200% 100%;
-  animation: zs-sk 1.6s linear infinite;
-}
-@keyframes zs-sk {
-  from { background-position: 200% 0; }
-  to { background-position: -200% 0; }
+  background: rgb(var(--zs-line2));
 }
 
 /* sparkline x labels: centred on their data point */
@@ -105,10 +100,6 @@
 @container zs-topo (max-width: 559px) {
   .zs-topo-box { display: none; }
   .zs-topo-tiles { display: grid; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .zs-sk { animation: none; }
 }
 
 /* A grid with no explicit column template sizes its implicit track to its widest content, and a table's minimum

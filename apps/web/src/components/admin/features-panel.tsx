@@ -32,7 +32,7 @@ export function FeaturesPanel() {
       <Section state={list.state} bare inset onRetry={list.reload} loading={<Skeleton className="h-[260px]" />}>
         {({ items }) => {
           if (items.length === 0) {
-            return <div className="px-5 pb-5"><EmptyBlock title="The registry is empty">The API returned no features.</EmptyBlock></div>;
+            return <div className="px-5 pb-5"><EmptyBlock title="The registry is empty" action={<Button onClick={list.reload}>Check again</Button>}>The API returned no features.</EmptyBlock></div>;
           }
           const checked = items.filter((f) => SCAN_GATED_FEATURES.has(f.key));
           const rows = filter === "ALL" ? items : filter === "CHECKED" ? checked : items.filter((f) => !SCAN_GATED_FEATURES.has(f.key));

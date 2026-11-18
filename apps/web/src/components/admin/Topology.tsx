@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import { Dot, type Tone } from "./primitives";
 import type { HealthChecks } from "./types";
 
@@ -60,12 +61,12 @@ export function Topology({ checks }: { checks: HealthChecks }) {
               <div key={i} className="zs-topo-edge" style={{ left: e.left, top: e.top, width: e.width, transform: `rotate(${e.rotate}deg)` }} />
             ))}
             {NODES.map((n) => (
-              <div key={`p-${n.key}`} className={`zs-topo-pad ${toneClass(nodeHealth(checks, n.key).tone)}`} style={{ left: n.pad.left, top: n.pad.top }} />
+              <div key={`p-${n.key}`} className={cn("zs-topo-pad", toneClass(nodeHealth(checks, n.key).tone))} style={{ left: n.pad.left, top: n.pad.top }} />
             ))}
             {NODES.map((n) => {
               const h = nodeHealth(checks, n.key);
               return (
-                <div key={`l-${n.key}`} className={`zs-topo-node ${toneClass(h.tone)}`} style={{ left: n.label.left, top: n.label.top }}>
+                <div key={`l-${n.key}`} className={cn("zs-topo-node", toneClass(h.tone))} style={{ left: n.label.left, top: n.label.top }}>
                   <b><Dot tone={h.tone} />{n.name}</b>
                   <i>{h.tone === "ok" ? n.sub : h.label}</i>
                 </div>

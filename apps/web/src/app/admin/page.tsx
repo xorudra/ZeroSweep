@@ -72,19 +72,19 @@ export default function AdminOverviewPage() {
         lead={who ? `Signed in as ${who}. Live platform state — nothing here is sampled or estimated.` : "Live platform state — nothing here is sampled or estimated."}
         actions={
           <>
-            {state.status === "ready" ? <span className="text-xs text-zs-dim">Updated {formatRelative(state.data.generatedAt)}</span> : null}
+            {state.status === "ready" ? <span className="text-xs tabular-nums text-zs-dim">Updated {formatRelative(state.data.generatedAt)}</span> : null}
             <Button onClick={reload} disabled={state.status === "loading"}>Refresh</Button>
           </>
         }
       />
       <Section state={state} onRetry={reload} loading={<OverviewSkeleton />}>
-        {(d) => <Overview d={d} />}
+        {(d) => <Overview d={d} onRefresh={reload} />}
       </Section>
     </div>
   );
 }
 
-function Overview({ d }: { d: DashboardData }) {
+function Overview({ d, onRefresh }: { d: DashboardData; onRefresh: () => void }) {
   const kpis = [
     { label: "Organizations", value: d.counts.organizations, w: d.windows.organizations },
     { label: "Users", value: d.counts.users, w: d.windows.users },
@@ -118,7 +118,7 @@ function Overview({ d }: { d: DashboardData }) {
         <Card labelledBy="h-status" className="flex flex-[1_1_280px] flex-col">
           <CardHead id="h-status" title="System status" right={<Pill tone={overall.tone}>{overall.text}</Pill>} />
           <StatusList checks={d.health.checks} />
-          <p className="mt-auto pt-4 text-xs leading-relaxed text-zs-dim">Every service, checked live · {formatRelative(d.generatedAt)}</p>
+          <p className="mt-auto pt-4 text-xs leading-relaxed tabular-nums text-zs-dim">Every service, checked live · {formatRelative(d.generatedAt)}</p>
         </Card>
       </div>
 
@@ -127,14 +127,14 @@ function Overview({ d }: { d: DashboardData }) {
           <CardHead id="h-activity" title="Platform activity" sub="Scans and findings recorded per day, last 14 days, real rows only. Each series has its own scale." right={<Src>GET /platform/dashboard · series14d</Src>} />
           <div className="mt-5 flex flex-[3_1_auto] flex-col">
             <p className="mb-2 flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs">
-              <span className="inline-flex items-center gap-2 font-medium text-zs-text"><i aria-hidden="true" className="inline-block h-2 w-2 rounded-sm bg-zs-accent" />Scans per day</span>
+              <span className="inline-flex items-center gap-2 font-medium text-zs-text"><i aria-hidden="true" className="inline-block size-2 rounded-sm bg-zs-accent" />Scans per day</span>
               <span className="font-mono text-xs text-zs-dim">peak {formatCount(scans.peak)} · 14-day total {formatCount(scans.total)}</span>
             </p>
             <Sparkline grow values={d.series14d.scans} days={d.series14d.days} color="rgb(var(--zs-accent))" label="Scans" />
           </div>
           <div className="mt-6 flex flex-[2_1_auto] flex-col">
             <p className="mb-2 flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs">
-              <span className="inline-flex items-center gap-2 font-medium text-zs-text"><i aria-hidden="true" className="inline-block h-2 w-2 rounded-sm bg-zs-muted" />Findings per day</span>
+              <span className="inline-flex items-center gap-2 font-medium text-zs-text"><i aria-hidden="true" className="inline-block size-2 rounded-sm bg-zs-muted" />Findings per day</span>
               <span className="font-mono text-xs text-zs-dim">peak {formatCount(findings.peak)} · 14-day total {formatCount(findings.total)}</span>
             </p>
             <Sparkline grow compact values={d.series14d.findings} days={d.series14d.days} color="rgb(var(--zs-muted))" label="Findings" />
@@ -144,7 +144,7 @@ function Overview({ d }: { d: DashboardData }) {
         <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-4">
           <Card labelledBy="h-sev">
             <CardHead id="h-sev" title="Findings by severity" right={<Src>findingsBySeverity</Src>} />
-            {sev.length === 0 ? <div className="mt-4"><EmptyBlock title="No findings recorded yet" /></div> : (
+            {sev.length === 0 ? <div className="mt-4"><EmptyBlock title="No findings recorded yet" action={<Button onClick={onRefresh}>Check again</Button>} /></div> : (
               <ul className="mt-4 grid gap-4">
                 {sev.map((r) => <BarRow key={r.severity} label={humanize(r.severity)} value={r.count} max={sevMax} color={SEVERITY_COLORS[r.severity] ?? NEUTRAL_BAR} />)}
               </ul>
@@ -152,14 +152,14 @@ function Overview({ d }: { d: DashboardData }) {
           </Card>
           <Card labelledBy="h-scan">
             <CardHead id="h-scan" title="Scans by status" right={<Src>scansByStatus</Src>} />
-            {scanSegs.length === 0 ? <div className="mt-4"><EmptyBlock title="No scans recorded yet" /></div> : <StackBar segments={scanSegs} />}
+            {scanSegs.length === 0 ? <div className="mt-4"><EmptyBlock title="No scans recorded yet" action={<Button onClick={onRefresh}>Check again</Button>} /></div> : <StackBar segments={scanSegs} />}
           </Card>
         </div>
       </div>
 
       <Card padded={false} labelledBy="h-users">
         <CardHead className="p-5 pb-4" id="h-users" title="Recent users" right={<><Src>recentUsers</Src><span className="text-xs text-zs-dim">{formatCount(d.counts.users)} total</span></>} />
-        {d.recentUsers.length === 0 ? <div className="px-5 pb-5"><EmptyBlock title="No users yet" /></div> : (
+        {d.recentUsers.length === 0 ? <div className="px-5 pb-5"><EmptyBlock title="No users yet" action={<Button onClick={onRefresh}>Check again</Button>} /></div> : (
           <TableWrap label="Recent users" minWidth={760}>
             <thead><tr><Th>User</Th><Th>Organization</Th><Th>Role</Th><Th>Status</Th><Th>Joined</Th><Th>Last sign-in</Th></tr></thead>
             <tbody>

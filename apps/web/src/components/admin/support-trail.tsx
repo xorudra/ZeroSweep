@@ -69,7 +69,7 @@ export function AuditTrail({
               ) : null}
               {rows.length === 0 ? (
                 <div className="px-5 pb-5">
-                  <EmptyBlock title="No support-access rows">
+                  <EmptyBlock title="No support-access rows" action={<Button onClick={trail.reload}>Check again</Button>}>
                     {scope === "SESSION" && session ? "The trail has no rows for this session." : "This organization has no support-access audit rows."}
                   </EmptyBlock>
                 </div>

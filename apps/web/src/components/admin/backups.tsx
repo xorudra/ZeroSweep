@@ -147,7 +147,7 @@ export function BackupsScreen() {
             {({ items: rows }) =>
               rows.length === 0 ? (
                 <div className="px-5 pb-5">
-                  <EmptyBlock title="No backups recorded">Start a backup above. Failed runs are recorded here too, so a silent failure cannot hide.</EmptyBlock>
+                  <EmptyBlock title="No backups recorded" action={<Button onClick={() => document.getElementById("h-start")?.focus()}>Start a backup</Button>}>Failed runs are recorded here too, so a silent failure cannot hide.</EmptyBlock>
                 </div>
               ) : (
                 <>
@@ -249,7 +249,7 @@ function BackupRows({
         </tr>
       ) : null}
       {mine === "history" ? (
-        <tr><Td colSpan={6}><RowBox><RestoreHistory backupId={b.id} /></RowBox></Td></tr>
+        <tr><Td colSpan={6}><RowBox><RestoreHistory backupId={b.id} onStartTest={() => setPanel({ id: b.id, mode: "restore" })} /></RowBox></Td></tr>
       ) : null}
       {mine === "restore" ? (
         <tr>
@@ -328,7 +328,7 @@ function RestorePanel({
 
 // ---- restore history ------------------------------------------------------------
 
-function RestoreHistory({ backupId }: { backupId: string }) {
+function RestoreHistory({ backupId, onStartTest }: { backupId: string; onStartTest: () => void }) {
   const restores = useAdminData<{ items: RestoreRow[] }>(`/platform/backups/${encodeURIComponent(backupId)}/restores`);
   return (
     <div className="py-1">
@@ -336,10 +336,10 @@ function RestoreHistory({ backupId }: { backupId: string }) {
         <span>Restore tests for this backup</span>
         <Src>GET /platform/backups/:id/restores</Src>
       </p>
-      <Section state={restores.state} bare onRetry={restores.reload} loading={<Skeleton className="h-[80px]" />}>
+      <Section state={restores.state} bare onRetry={restores.reload} loading={<Skeleton className="h-20" />}>
         {({ items }) =>
           items.length === 0 ? (
-            <EmptyBlock title="Never restore-tested">A backup is only known to work once a restore test has passed. Use “Restore test…” on this row.</EmptyBlock>
+            <EmptyBlock title="Never restore-tested" action={<Button onClick={onStartTest}>Restore test…</Button>}>A backup is only known to work once a restore test has passed.</EmptyBlock>
           ) : (
             <ul className="grid gap-3">
               {items.map((r) => <RestoreItem key={r.id} r={r} />)}
@@ -360,7 +360,7 @@ function RestoreItem({ r }: { r: RestoreRow }) {
         <Pill tone={runStatusTone(r.status)}>{humanize(r.status)}</Pill>
         <span>into <Mono className="text-zs-text">{r.targetDatabase}</Mono></span>
         {r.isRestoreTest ? <Pill>Restore test</Pill> : null}
-        <span className="text-xs text-zs-dim"><When value={r.startedAt} />{took !== null && took >= 0 ? ` · took ${formatDuration(took)}` : ""}</span>
+        <span className="text-xs tabular-nums text-zs-dim"><When value={r.startedAt} />{took !== null && took >= 0 ? ` · took ${formatDuration(took)}` : ""}</span>
       </p>
       {r.errorSummary ? <p className="mt-2 break-words text-xs text-zs-err-t">{r.errorSummary}</p> : null}
       {r.validation ? (

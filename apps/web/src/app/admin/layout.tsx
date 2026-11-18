@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
+import { cn } from "@/lib/utils";
 import "./admin.css";
 
 /**
@@ -13,6 +14,9 @@ import "./admin.css";
  *
  * Seven screens. Queues and Workers share one screen (two tabs); the old
  * /admin/platform/workers URL keeps working and opens on the Workers tab.
+ *
+ * Text wraps with `text-pretty` throughout the plane (the property is inherited);
+ * headings opt into `text-balance`.
  */
 const SCREENS: Array<{ href: string; label: string; match: (path: string) => boolean }> = [
   { href: "/admin", label: "Overview", match: (p) => p === "/admin" },
@@ -32,7 +36,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     active.current?.scrollIntoView?.({ inline: "center", block: "nearest" });
   }, [path]);
   return (
-    <div className="zs-admin min-h-full px-4 py-5 md:px-8 md:py-8">
+    <div className="zs-admin min-h-full px-4 py-5 text-pretty md:px-8 md:py-8">
       <div className="mb-8 flex flex-col gap-3 md:flex-row md:items-center md:gap-4">
         <span className="text-xs font-medium text-zs-accent-t">Admin</span>
         <nav aria-label="Admin sections" className="-mx-1 flex min-w-0 flex-1 gap-1 overflow-x-auto px-1 [scrollbar-width:none] md:flex-wrap md:overflow-visible [&::-webkit-scrollbar]:hidden">
@@ -44,12 +48,12 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                 href={s.href}
                 ref={isActive ? active : undefined}
                 aria-current={isActive ? "page" : undefined}
-                className={
-                  "inline-flex min-h-[36px] flex-none items-center whitespace-nowrap rounded-lg border px-3 text-[13px] transition-colors " +
-                  (isActive
+                className={cn(
+                  "inline-flex min-h-9 flex-none items-center whitespace-nowrap rounded-lg border px-3 text-[13px] transition-colors motion-reduce:transition-none",
+                  isActive
                     ? "border-zs-line bg-zs-inset font-medium text-zs-text"
-                    : "border-transparent text-zs-muted hover:bg-zs-hover hover:text-zs-text")
-                }
+                    : "border-transparent text-zs-muted hover:bg-zs-hover hover:text-zs-text",
+                )}
               >
                 {s.label}
               </Link>

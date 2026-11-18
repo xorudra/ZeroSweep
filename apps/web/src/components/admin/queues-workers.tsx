@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useState } from "react";
+import { cn } from "@/lib/utils";
 import { ConfirmPanel } from "./confirm-panel";
 import { formatAge, formatAgeCoarse, formatCount, humanize } from "./format";
 import { Button, Callout, Card, CardHead, chipClass, Kpi, KpiGrid, Mono, PageTitle, Pill, RowBox, Src, TabLabel, TableWrap, Tabs, Td, Th } from "./primitives";
@@ -128,7 +129,7 @@ export function QueuesWorkersScreen({ initialTab }: { initialTab: QueuesWorkersT
 // ---------------------------------------------------------------------------
 
 function Num({ n, danger = false }: { n: number; danger?: boolean }) {
-  return <span className={`tabular-nums ${n === 0 ? "text-zs-dim" : danger ? "font-medium text-zs-err-t" : "text-zs-text"}`}>{formatCount(n)}</span>;
+  return <span className={cn("tabular-nums", n === 0 ? "text-zs-dim" : danger ? "font-medium text-zs-err-t" : "text-zs-text")}>{formatCount(n)}</span>;
 }
 
 function QueuesPanel({
@@ -143,7 +144,7 @@ function QueuesPanel({
       <Section state={state} bare inset onRetry={onRetry} loading={<Skeleton className="h-[320px]" />}>
         {({ items }) =>
           items.length === 0 ? (
-            <div className="px-5 pb-5"><EmptyBlock title="No queues returned" /></div>
+            <div className="px-5 pb-5"><EmptyBlock title="No queues returned" action={<Button onClick={onRetry}>Check again</Button>} /></div>
           ) : (
             <>
               <TableWrap label="Governed queues" minWidth={820}>
@@ -246,7 +247,7 @@ function FailedJobsCard({ queue, onClose, onChanged }: { queue: string; onClose:
         <Section state={failed.state} bare inset onRetry={failed.reload} loading={<Skeleton className="h-[140px]" />}>
           {({ items }) =>
             items.length === 0 ? (
-              <div className="px-5 pb-5"><EmptyBlock title="No failed jobs in this queue">Nothing is retained as failed right now.</EmptyBlock></div>
+              <div className="px-5 pb-5"><EmptyBlock title="No failed jobs in this queue" action={<Button onClick={onClose}>Back to queues</Button>}>Nothing is retained as failed right now.</EmptyBlock></div>
             ) : (
               <>
                 <TableWrap label={`Failed jobs in ${queue}`} minWidth={820}>
@@ -347,7 +348,7 @@ function HeartbeatBar({ ageMs, status }: { ageMs: number; status: WorkerRow["sta
   const fill = status === "ONLINE" ? "bg-zs-ok" : status === "STALE" ? "bg-zs-warn" : "bg-zs-err";
   return (
     <div aria-hidden="true" className="relative mt-2 h-1.5 w-[132px] rounded-sm bg-zs-line">
-      <div className={`h-1.5 rounded-sm ${fill}`} style={{ width: `${pct}%` }} />
+      <div className={cn("h-1.5 rounded-sm", fill)} style={{ width: `${pct}%` }} />
       <span className="absolute -top-0.5 h-2.5 w-px bg-zs-muted" style={{ left: `${(ONLINE_LIMIT_MS / OFFLINE_LIMIT_MS) * 100}%` }} />
     </div>
   );
@@ -364,7 +365,7 @@ function WorkersPanel({ state, onRetry }: { state: LoadState<{ items: WorkerRow[
       <Section state={state} bare inset onRetry={onRetry} loading={<Skeleton className="h-[260px]" />}>
         {({ items }) => {
           if (items.length === 0) {
-            return <div className="px-5 pb-5"><EmptyBlock title="No workers registered">Workers appear here after their first registration heartbeat.</EmptyBlock></div>;
+            return <div className="px-5 pb-5"><EmptyBlock title="No workers registered" action={<Button onClick={onRetry}>Check again</Button>}>Workers appear here after their first registration heartbeat.</EmptyBlock></div>;
           }
           const counts: Record<StatusFilter, number> = {
             ALL: items.length,
@@ -390,7 +391,7 @@ function WorkersPanel({ state, onRetry }: { state: LoadState<{ items: WorkerRow[
                 ))}
               </div>
               {rows.length === 0 ? (
-                <div className="px-5 pb-5"><EmptyBlock title={`No ${humanize(filter).toLowerCase()} workers`} /></div>
+                <div className="px-5 pb-5"><EmptyBlock title={`No ${humanize(filter).toLowerCase()} workers`} action={<Button onClick={() => setFilter("ALL")}>Show all workers</Button>} /></div>
               ) : (
                 <TableWrap label="Registered workers" minWidth={880}>
                   <thead>

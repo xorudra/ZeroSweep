@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { cn } from "@/lib/utils";
 import { Def } from "./commercial-bits";
 import { ConfirmPanel } from "./confirm-panel";
 import { formatDuration, formatRelative, formatDateTimeUtc, humanize, shortId } from "./format";
@@ -76,7 +77,7 @@ export function SessionDetail({
       <p className="mt-3 text-xs leading-relaxed text-zs-dim">The window is counted from the request, not from approval, so a slow approval shortens it.</p>
 
       <div className="mt-5 border-t border-zs-line2 pt-4">
-        <h3 className="text-[13px] font-medium text-zs-text">Reason and scope</h3>
+        <h3 className="text-[13px] font-medium text-zs-text text-balance">Reason and scope</h3>
         <p className="mt-2 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-zs-muted">{s.reason}</p>
         <p className="mt-3 text-xs font-medium text-zs-muted">Areas in scope</p>
         {areas.length > 0 ? (
@@ -88,7 +89,7 @@ export function SessionDetail({
       </div>
 
       <div className="mt-5 border-t border-zs-line2 pt-4">
-        <h3 className="text-[13px] font-medium text-zs-text">Lifecycle</h3>
+        <h3 className="text-[13px] font-medium text-zs-text text-balance">Lifecycle</h3>
         <p className="mt-1 text-xs text-zs-dim">The stored state is filled; outlined states are where it can go. Expired and Revoked exist in the database, but nothing sets them.</p>
         <ol aria-label="Session states" className="mt-3 flex flex-wrap gap-2">
           {SESSION_STATES.map((st) => {
@@ -97,10 +98,10 @@ export function SessionDetail({
             return (
               <li
                 key={st}
-                className={
-                  "rounded-md border px-3 py-1 text-xs font-medium " +
-                  (current ? "border-zs-accent bg-zs-accent text-zs-on-accent" : next ? "border-zs-ctl text-zs-text" : "border-zs-line2 text-zs-dim")
-                }
+                className={cn(
+                  "rounded-md border px-3 py-1 text-xs font-medium",
+                  current ? "border-zs-accent bg-zs-accent text-zs-on-accent" : next ? "border-zs-ctl text-zs-text" : "border-zs-line2 text-zs-dim",
+                )}
               >
                 {sessionLabel(st)}
                 {current ? <span className="sr-only"> (stored state)</span> : next ? <span className="sr-only"> (can move to)</span> : null}
@@ -122,7 +123,7 @@ export function SessionDetail({
       </div>
 
       <div className="mt-5 border-t border-zs-line2 pt-4">
-        <h3 className="text-[13px] font-medium text-zs-text">Operator actions</h3>
+        <h3 className="text-[13px] font-medium text-zs-text text-balance">Operator actions</h3>
         <p className="mt-1 text-xs text-zs-dim">
           Platform administrators only (MANAGE_SUPPORT_ACCESS). Every button here calls POST /platform/support-access/:id/end and is audited as SUPPORT_ACCESS_ENDED.
           There is no Approve button: an OWNER or ADMIN of the organization approves from their own side.

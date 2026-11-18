@@ -95,7 +95,7 @@ export function StackBar({ segments }: { segments: Array<{ name: string; n: numb
       <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(132px,100%),1fr))] gap-x-4 gap-y-2">
         {segments.map((s) => (
           <li key={s.name} className="flex items-center gap-2 text-xs text-zs-muted">
-            <span aria-hidden="true" className="inline-block h-2 w-2 flex-none rounded-sm" style={{ background: s.color }} />
+            <span aria-hidden="true" className="inline-block size-2 flex-none rounded-sm" style={{ background: s.color }} />
             {s.name}
             <b className="ml-auto font-medium tabular-nums text-zs-text">{formatCount(s.n)}</b>
           </li>

@@ -46,7 +46,7 @@ function UsageCard({ data }: { data: CommercialData }) {
       <Section state={usage.state} bare inset onRetry={usage.reload} loading={<Skeleton className="h-[240px]" />}>
         {({ items }) => {
           if (items.length === 0) {
-            return <div className="px-5 pb-5"><EmptyBlock title="No usage recorded">Usage is written when a scan starts. Nothing has been recorded yet.</EmptyBlock></div>;
+            return <div className="px-5 pb-5"><EmptyBlock title="No usage recorded" action={<Button onClick={usage.reload}>Check again</Button>}>Usage is written when a scan starts. Nothing has been recorded yet.</EmptyBlock></div>;
           }
           const orgIds = [...new Set(items.map((r) => r.organizationId))];
           const metrics = [...new Set(items.map((r) => r.metric))].sort();
@@ -77,7 +77,7 @@ function UsageCard({ data }: { data: CommercialData }) {
                 </label>
               </div>
               {rows.length === 0 ? (
-                <div className="px-5 pb-5"><EmptyBlock title="No usage matches these filters">Choose another organization or metric.</EmptyBlock></div>
+                <div className="px-5 pb-5"><EmptyBlock title="No usage matches these filters" action={<Button onClick={() => { setOrg("ALL"); setMetric("ALL"); setLimit(PAGE); }}>Clear filters</Button>}>No row fits the organization and metric together.</EmptyBlock></div>
               ) : (
                 <TableWrap label="Usage by billing period" minWidth={560}>
                   <thead><tr><Th>Organization</Th><Th>Metric</Th><Th>Period starts (UTC)</Th><Th className="text-right">Count</Th></tr></thead>
@@ -94,7 +94,7 @@ function UsageCard({ data }: { data: CommercialData }) {
                 </TableWrap>
               )}
               <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-5 pt-3 text-xs leading-relaxed text-zs-dim">
-                <p>
+                <p className="tabular-nums">
                   Showing {formatCount(shown.length)} of {formatCount(rows.length)} row{rows.length === 1 ? "" : "s"}.
                   {items.length >= USAGE_CAP ? ` The API returns at most ${USAGE_CAP} aggregates, unordered, so older periods can be missing.` : ""}
                 </p>
@@ -227,7 +227,7 @@ function ResolutionCard() {
       <ol className="mt-3 grid gap-3 text-[13px]">
         {steps.map(([title, text], i) => (
           <li key={title} className="flex gap-3">
-            <span aria-hidden="true" className="mt-0.5 grid h-5 w-5 flex-none place-items-center rounded-full border border-zs-line text-xs text-zs-dim">{i + 1}</span>
+            <span aria-hidden="true" className="mt-0.5 grid size-5 flex-none place-items-center rounded-full border border-zs-line text-xs text-zs-dim">{i + 1}</span>
             <span><b className="block font-medium text-zs-text">{title}</b><span className="block text-xs leading-relaxed text-zs-dim">{text}</span></span>
           </li>
         ))}

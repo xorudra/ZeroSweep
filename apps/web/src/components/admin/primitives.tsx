@@ -31,8 +31,8 @@ export const toneText = (tone: Tone): string => TEXT[tone];
 export function Pill({ tone = "neutral", dot, children, className }: { tone?: Tone; dot?: boolean; children: ReactNode; className?: string }) {
   const showDot = dot ?? tone !== "accent";
   return (
-    <span className={cn("inline-flex min-h-[24px] items-center gap-1.5 whitespace-nowrap rounded-md bg-zs-inset px-2 text-xs font-medium", PILL[tone], className)}>
-      {showDot ? <Dot tone={tone} className="h-1.5 w-1.5" /> : null}
+    <span className={cn("inline-flex min-h-6 items-center gap-1.5 whitespace-nowrap rounded-md bg-zs-inset px-2 text-xs font-medium", PILL[tone], className)}>
+      {showDot ? <Dot tone={tone} className="size-1.5" /> : null}
       {children}
     </span>
   );
@@ -41,13 +41,13 @@ export function Pill({ tone = "neutral", dot, children, className }: { tone?: To
 /** A toggle chip: the selected one steps up a surface and takes a visible hairline; the rest stay flat. */
 export const chipClass = (selected: boolean, extra = ""): string =>
   cn(
-    "inline-flex min-h-[36px] items-center gap-2 rounded-lg border px-3 text-[13px] transition-colors",
+    "inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-[13px] transition-colors motion-reduce:transition-none",
     selected ? "border-zs-ctl bg-zs-hover font-medium text-zs-text" : "border-zs-line bg-zs-inset text-zs-muted hover:bg-zs-hover hover:text-zs-text",
     extra,
   );
 
 export function Dot({ tone = "neutral", className }: { tone?: Tone; className?: string }) {
-  return <span aria-hidden="true" className={cn("inline-block h-2 w-2 flex-none rounded-full", DOT[tone], className)} />;
+  return <span aria-hidden="true" className={cn("inline-block size-2 flex-none rounded-full", DOT[tone], className)} />;
 }
 
 export function Card({
@@ -67,7 +67,7 @@ export function CardHead({ title, sub, right, id, className }: { title: ReactNod
   return (
     <div className={cn("flex flex-wrap items-start justify-between gap-x-4 gap-y-2", className)}>
       <div className="min-w-0">
-        <h2 id={id} tabIndex={id ? -1 : undefined} className="text-[15px] font-medium leading-snug text-zs-text">{title}</h2>
+        <h2 id={id} tabIndex={id ? -1 : undefined} className="text-[15px] font-medium leading-snug text-zs-text text-balance">{title}</h2>
         {sub ? <p className="mt-1 text-xs leading-relaxed text-zs-dim">{sub}</p> : null}
       </div>
       {right ? <div className="flex flex-wrap items-center gap-2">{right}</div> : null}
@@ -84,7 +84,7 @@ export function PageTitle({ title, lead, actions }: { title: string; lead?: Reac
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="text-[28px] font-medium leading-tight text-zs-text">{title}</h1>
+        <h1 className="text-[28px] font-medium leading-tight text-zs-text text-balance">{title}</h1>
         {lead ? <p className="mt-2 max-w-[640px] text-[13px] leading-relaxed text-zs-muted">{lead}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -112,7 +112,7 @@ export function Kpi({ label, value, foot }: { label: string; value: ReactNode; f
     <Card className="p-4 min-[480px]:p-5">
       <p className="text-[13px] text-zs-muted">{label}</p>
       <p className="mt-4 text-[28px] font-medium leading-none tabular-nums text-zs-text">{value}</p>
-      {foot ? <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-zs-dim">{foot}</div> : null}
+      {foot ? <div className="mt-4 flex flex-wrap items-center gap-2 text-xs tabular-nums text-zs-dim">{foot}</div> : null}
     </Card>
   );
 }
@@ -146,7 +146,7 @@ const BUTTON: Record<ButtonVariant, string> = {
 
 export function Spinner({ className }: { className?: string }) {
   return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={cn("h-4 w-4 animate-spin motion-reduce:animate-none", className)} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
+    <svg aria-hidden="true" viewBox="0 0 24 24" className={cn("size-4 animate-spin motion-reduce:animate-none", className)} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
       <circle cx="12" cy="12" r="9" opacity="0.25" />
       <path d="M21 12a9 9 0 0 0-9-9" />
     </svg>
@@ -162,8 +162,8 @@ export function Button({
       disabled={disabled || busy}
       aria-busy={busy || undefined}
       className={cn(
-        "inline-flex min-h-[40px] items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-4 text-[13px] font-medium transition-colors",
-        "disabled:cursor-not-allowed disabled:opacity-50 [@media(pointer:coarse)]:min-h-[44px]",
+        "inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-4 text-[13px] font-medium transition-colors motion-reduce:transition-none",
+        "disabled:cursor-not-allowed disabled:opacity-50 [@media(pointer:coarse)]:min-h-11",
         BUTTON[variant], className,
       )}
       {...rest}
@@ -175,7 +175,7 @@ export function Button({
 }
 
 const CONTROL =
-  "min-h-[40px] w-full rounded-lg border border-zs-ctl bg-zs-inset px-3 text-[13px] text-zs-text placeholder:text-zs-dim disabled:opacity-50 [@media(pointer:coarse)]:min-h-[44px]";
+  "min-h-10 w-full rounded-lg border border-zs-ctl bg-zs-inset px-3 text-[13px] text-zs-text placeholder:text-zs-dim disabled:opacity-50 [@media(pointer:coarse)]:min-h-11";
 
 export function TextInput({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cn(CONTROL, className)} {...rest} />;
@@ -227,7 +227,7 @@ export function Th({ children, className }: { children?: ReactNode; className?: 
   );
 }
 export function Td({ children, className, colSpan }: { children?: ReactNode; className?: string; colSpan?: number }) {
-  return <td colSpan={colSpan} className={cn("border-b border-zs-line2 px-4 py-3 align-middle text-zs-muted", className)}>{children}</td>;
+  return <td colSpan={colSpan} className={cn("border-b border-zs-line2 px-4 py-3 align-middle tabular-nums text-zs-muted", className)}>{children}</td>;
 }
 
 export function Mono({ children, className, title }: { children: ReactNode; className?: string; title?: string }) {
@@ -237,14 +237,14 @@ export function Mono({ children, className, title }: { children: ReactNode; clas
 /** A timestamp as "5 min ago" with the exact local date-time on hover and for assistive tech. */
 export function When({ value }: { value: string | null | undefined }) {
   if (!value) return <>—</>;
-  return <time dateTime={value} title={formatDateTime(value)}>{formatRelative(value)}</time>;
+  return <time dateTime={value} title={formatDateTime(value)} className="tabular-nums">{formatRelative(value)}</time>;
 }
 
 export function TextLink({ href, children, className }: { href: string; children: ReactNode; className?: string }) {
   return (
     <Link
       href={href}
-      className={cn("inline-flex min-h-[36px] items-center gap-1 text-[13px] font-medium text-zs-accent-t underline-offset-4 hover:underline", className)}
+      className={cn("inline-flex min-h-9 items-center gap-1 text-[13px] font-medium text-zs-accent-t underline-offset-4 hover:underline", className)}
     >
       {children}
     </Link>
@@ -292,7 +292,7 @@ export function Tabs<T extends string>({
                 setTimeout(() => document.getElementById(`${idPrefix}-tab-${tabs[next].id}`)?.focus(), 0);
               }}
               className={cn(
-                "inline-flex min-h-[44px] flex-none items-center gap-2 whitespace-nowrap border-b-2 px-4 text-[13px] font-medium transition-colors",
+                "inline-flex min-h-11 flex-none items-center gap-2 whitespace-nowrap border-b-2 px-4 text-[13px] font-medium transition-colors motion-reduce:transition-none",
                 selected ? "border-zs-accent text-zs-text" : "border-transparent text-zs-dim hover:text-zs-text",
               )}
             >

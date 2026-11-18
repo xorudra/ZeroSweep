@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
 import { Button, Callout, Card } from "./primitives";
 import type { LoadState } from "./use-admin-data";
 
@@ -9,7 +10,7 @@ import type { LoadState } from "./use-admin-data";
  */
 
 export function Skeleton({ className = "h-24" }: { className?: string }) {
-  return <div aria-hidden="true" className={`zs-sk ${className}`} />;
+  return <div aria-hidden="true" className={cn("zs-sk", className)} />;
 }
 
 export function LoadingBlock({ label = "Loading", rows = 3 }: { label?: string; rows?: number }) {
@@ -48,11 +49,13 @@ export function ForbiddenBlock() {
   );
 }
 
-export function EmptyBlock({ title, children }: { title: string; children?: ReactNode }) {
+/** An empty state names one next step: `action` is that step, a button the operator can press right here. */
+export function EmptyBlock({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="rounded-lg border border-dashed border-zs-line px-4 py-8 text-center">
       <p className="text-[13px] font-medium text-zs-muted">{title}</p>
       {children ? <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-zs-dim">{children}</p> : null}
+      {action ? <div className="mt-4 flex justify-center">{action}</div> : null}
     </div>
   );
 }

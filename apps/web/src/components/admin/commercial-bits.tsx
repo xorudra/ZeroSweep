@@ -46,7 +46,7 @@ export function Def({ label, children }: { label: string; children: ReactNode })
   return (
     <>
       <dt className="text-zs-dim">{label}</dt>
-      <dd className="text-right text-zs-text">{children}</dd>
+      <dd className="text-right tabular-nums text-zs-text">{children}</dd>
     </>
   );
 }

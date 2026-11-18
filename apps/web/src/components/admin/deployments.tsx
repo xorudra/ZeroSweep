@@ -50,7 +50,7 @@ export function DeploymentsCard({
         {({ items }) =>
           items.length === 0 ? (
             <div className="px-5 pb-5">
-              <EmptyBlock title="No deployments recorded">Record one after each production release so this page can show what is running and since when.</EmptyBlock>
+              <EmptyBlock title="No deployments recorded" action={<Button onClick={() => { action.clear(); setFormOpen(true); }}>Record deployment…</Button>}>Record one after each production release so this page can show what is running and since when.</EmptyBlock>
             </div>
           ) : (
             <TableWrap label="Recorded deployments" minWidth={760}>
@@ -129,12 +129,12 @@ function RecordDeploymentForm({
       <Field label="Notes" hint="Optional">
         <TextArea value={f.notes} onChange={(e) => setF((p) => ({ ...p, notes: e.target.value }))} rows={2} maxLength={500} />
       </Field>
-      <label className="flex min-h-[40px] items-center gap-3 text-[13px] text-zs-muted">
+      <label className="flex min-h-10 items-center gap-3 text-[13px] text-zs-muted">
         <input
           type="checkbox"
           checked={f.rollback}
           onChange={(e) => setF((p) => ({ ...p, rollback: e.target.checked }))}
-          className="h-4 w-4 accent-[rgb(var(--zs-accent))]"
+          className="size-4 accent-[rgb(var(--zs-accent))]"
         />
         This is a rollback
       </label>

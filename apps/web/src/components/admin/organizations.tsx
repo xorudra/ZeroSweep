@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { cn } from "@/lib/utils";
 import { ConfirmPanel } from "./confirm-panel";
 import { formatCount, formatDate, humanize, shortId } from "./format";
 import {
@@ -117,10 +118,10 @@ export function OrganizationsScreen() {
                 const test = FILTERS.find((f) => f.key === filter)?.test ?? (() => true);
                 const shown = rows.filter((o) => test(o) && (!needle || o.name.toLowerCase().includes(needle) || o.slug.toLowerCase().includes(needle)));
                 if (rows.length === 0) {
-                  return <div className="px-5 pb-5"><EmptyBlock title="No organizations yet">Organizations appear here as accounts are created on this deployment.</EmptyBlock></div>;
+                  return <div className="px-5 pb-5"><EmptyBlock title="No organizations yet" action={<Button onClick={list.reload}>Check again</Button>}>Organizations appear here as accounts are created on this deployment.</EmptyBlock></div>;
                 }
                 if (shown.length === 0) {
-                  return <div className="px-5 pb-5"><EmptyBlock title="No organization matches">Clear the search or choose another filter.</EmptyBlock></div>;
+                  return <div className="px-5 pb-5"><EmptyBlock title="No organization matches" action={<Button onClick={() => { setQuery(""); setFilter("ALL"); }}>Clear search and filter</Button>}>Nothing in the list fits the search and filter together.</EmptyBlock></div>;
                 }
                 return (
                   <TableWrap label="Organizations" minWidth={selected ? 480 : 640}>
@@ -135,9 +136,9 @@ export function OrganizationsScreen() {
                                 type="button"
                                 aria-pressed={open}
                                 onClick={() => setSelected(open ? null : o.id)}
-                                className="block min-h-[40px] w-full text-left"
+                                className="block min-h-10 w-full text-left"
                               >
-                                <span className="block font-medium text-zs-text">{o.name}</span>
+                                <span className="line-clamp-2 font-medium text-zs-text" title={o.name}>{o.name}</span>
                                 <Mono className="text-zs-dim">{o.slug}</Mono>
                               </button>
                             </Td>
@@ -236,7 +237,7 @@ function DetailBody({ o, onClose, reload }: { o: OrgDetail; onClose: () => void;
       </dl>
 
       <div className="mt-5 border-t border-zs-line2 pt-4">
-        <h3 className="text-[13px] font-medium text-zs-text">Lifecycle</h3>
+        <h3 className="text-[13px] font-medium text-zs-text text-balance">Lifecycle</h3>
         <p className="mt-1 text-xs text-zs-dim">The current state is filled. Outlined states are the ones this organization can move to.</p>
         <ol aria-label="Lifecycle states" className="mt-3 flex flex-wrap gap-2">
           {LIFECYCLE_STATES.map((s) => {
@@ -245,10 +246,10 @@ function DetailBody({ o, onClose, reload }: { o: OrgDetail; onClose: () => void;
             return (
               <li
                 key={s}
-                className={
-                  "rounded-md border px-3 py-1 text-xs font-medium " +
-                  (current ? "border-zs-accent bg-zs-accent text-zs-on-accent" : next ? "border-zs-ctl text-zs-text" : "border-zs-line2 text-zs-dim")
-                }
+                className={cn(
+                  "rounded-md border px-3 py-1 text-xs font-medium",
+                  current ? "border-zs-accent bg-zs-accent text-zs-on-accent" : next ? "border-zs-ctl text-zs-text" : "border-zs-line2 text-zs-dim",
+                )}
               >
                 {humanize(s)}
                 {current ? <span className="sr-only"> (current state)</span> : next ? <span className="sr-only"> (can move to)</span> : null}
@@ -271,7 +272,7 @@ function DetailBody({ o, onClose, reload }: { o: OrgDetail; onClose: () => void;
       </div>
 
       <div className="mt-5 border-t border-zs-line2 pt-4">
-        <h3 className="text-[13px] font-medium text-zs-text">Operator actions</h3>
+        <h3 className="text-[13px] font-medium text-zs-text text-balance">Operator actions</h3>
         <p className="mt-1 text-xs text-zs-dim">Platform administrators only. Every action is audited.</p>
         {action.notice ? <Callout tone="ok" className="mt-3">{action.notice}</Callout> : null}
         {action.error && pending === null ? <Callout tone="err" className="mt-3">{action.error}</Callout> : null}

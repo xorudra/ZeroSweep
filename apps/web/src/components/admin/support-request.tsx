@@ -124,7 +124,7 @@ export function RequestForm({
                   {areas.filter((a) => !(AREA_SUGGESTIONS as readonly string[]).includes(a)).map((a) => (
                     <li key={a} className="inline-flex items-center gap-2 rounded-lg border border-zs-ctl bg-zs-inset py-1 pl-3 pr-1 text-[13px] text-zs-text">
                       {a}
-                      <button type="button" aria-label={`Remove ${a}`} onClick={() => toggleArea(a)} className="grid h-6 w-6 place-items-center rounded-md text-zs-dim hover:bg-zs-hover hover:text-zs-text">×</button>
+                      <button type="button" aria-label={`Remove ${a}`} onClick={() => toggleArea(a)} className="grid size-6 place-items-center rounded-md text-zs-dim hover:bg-zs-hover hover:text-zs-text">×</button>
                     </li>
                   ))}
                 </ul>

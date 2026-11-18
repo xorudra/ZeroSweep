@@ -44,7 +44,7 @@ export function LicensesPanel({ data }: { data: CommercialData }) {
         <Section state={list.state} bare inset onRetry={list.reload} loading={<Skeleton className="h-[220px]" />}>
           {({ items }) => items.length === 0 ? (
             <div className="px-5 pb-5">
-              <EmptyBlock title="No licenses installed">A license appears here after a tenant installs a signed license document. Nothing has been installed on this deployment yet.</EmptyBlock>
+              <EmptyBlock title="No licenses installed" action={<Button onClick={list.reload}>Check again</Button>}>A license appears here after a tenant installs a signed license document. Nothing has been installed on this deployment yet.</EmptyBlock>
             </div>
           ) : (
             <>

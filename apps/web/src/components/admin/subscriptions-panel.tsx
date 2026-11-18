@@ -78,10 +78,10 @@ export function SubscriptionsPanel({ data }: { data: CommercialData }) {
             const test = FILTERS.find((f) => f.key === filter)?.test ?? (() => true);
             const shown = rows.filter(test);
             if (rows.length === 0) {
-              return <div className="px-5 pb-5"><EmptyBlock title="No subscriptions yet">They are created at signup, by provisioning, or with “New subscription…”.</EmptyBlock></div>;
+              return <div className="px-5 pb-5"><EmptyBlock title="No subscriptions yet" action={<Button onClick={() => { setCreating(true); setNotice(null); }}>New subscription…</Button>}>They are also created at signup and by provisioning.</EmptyBlock></div>;
             }
             if (shown.length === 0) {
-              return <div className="px-5 pb-5"><EmptyBlock title="No subscription matches this filter">Choose another status.</EmptyBlock></div>;
+              return <div className="px-5 pb-5"><EmptyBlock title="No subscription matches this filter" action={<Button onClick={() => setFilter("ALL")}>Show all statuses</Button>}>Choose another status.</EmptyBlock></div>;
             }
             return (
               <TableWrap label="Subscriptions" minWidth={700}>
@@ -273,7 +273,7 @@ function TrialsCard({ data, onSwept }: { data: CommercialData; onSwept: (message
       ) : null}
       <Section state={data.trials} bare inset onRetry={data.reload.trials} loading={<Skeleton className="h-[180px]" />}>
         {({ items }) => items.length === 0 ? (
-          <div className="px-5 pb-5"><EmptyBlock title="No trials yet">One starts when an organization signs up on the TRIAL plan.</EmptyBlock></div>
+          <div className="px-5 pb-5"><EmptyBlock title="No trials yet" action={<Button onClick={data.reload.trials}>Check again</Button>}>One starts when an organization signs up on the TRIAL plan.</EmptyBlock></div>
         ) : (
           <TableWrap label="Trials" minWidth={560}>
             <thead><tr><Th>Organization</Th><Th>Status</Th><Th>Window (UTC)</Th><Th>Conversion</Th></tr></thead>

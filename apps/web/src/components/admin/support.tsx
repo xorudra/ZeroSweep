@@ -116,7 +116,7 @@ export function SupportScreen() {
                     if (rows.length === 0) {
                       return (
                         <div className="px-5 pb-5">
-                          <EmptyBlock title="No support sessions have been recorded">A session needs a reason, a tenant approval and an expiry, and every step is audited. Request one below.</EmptyBlock>
+                          <EmptyBlock title="No support sessions have been recorded" action={<Button onClick={() => document.getElementById("h-request")?.focus()}>Request access</Button>}>A session needs a reason, a tenant approval and an expiry, and every step is audited.</EmptyBlock>
                         </div>
                       );
                     }
@@ -127,7 +127,7 @@ export function SupportScreen() {
                         (filter === "ALL" || eff.state === filter) &&
                         (q === "" || s.id.toLowerCase().includes(q) || (nameOf(s.organizationId) ?? "").toLowerCase().includes(q)));
                     if (shown.length === 0) {
-                      return <div className="px-5 pb-5"><EmptyBlock title="No sessions match">Change the filter or the search.</EmptyBlock></div>;
+                      return <div className="px-5 pb-5"><EmptyBlock title="No sessions match" action={<Button onClick={() => { setFilter("ALL"); setQuery(""); }}>Clear filter and search</Button>}>Nothing in the list fits the filter and search together.</EmptyBlock></div>;
                     }
                     return (
                       <TableWrap label="Support sessions" minWidth={460}>
@@ -138,8 +138,8 @@ export function SupportScreen() {
                             return (
                               <tr key={s.id} className={open ? "bg-zs-hover" : undefined}>
                                 <Td>
-                                  <button type="button" aria-pressed={open} onClick={() => setSelected(s.id)} className="block min-h-[40px] w-full text-left">
-                                    <span className="block font-medium text-zs-text">{nameOf(s.organizationId) ?? `Organization ${shortId(s.organizationId)}…`}</span>
+                                  <button type="button" aria-pressed={open} onClick={() => setSelected(s.id)} className="block min-h-10 w-full text-left">
+                                    <span className="line-clamp-2 font-medium text-zs-text">{nameOf(s.organizationId) ?? `Organization ${shortId(s.organizationId)}…`}</span>
                                     <Mono className="block text-xs text-zs-dim" title={s.id}>session {shortId(s.id)}…</Mono>
                                   </button>
                                 </Td>

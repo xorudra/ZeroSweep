@@ -10,6 +10,7 @@ import { StatusList, overallStatus } from "@/components/admin/status-list";
 import { runStatusTone, storageTone } from "@/components/admin/tones";
 import type { DeploymentRecord, PlatformOverview, SloItem } from "@/components/admin/types";
 import { useAdminData } from "@/components/admin/use-admin-data";
+import { cn } from "@/lib/utils";
 import type { ReactNode } from "react";
 
 /**
@@ -44,7 +45,7 @@ export default function PlatformOpsPage() {
         lead="Deployment health, release identity, operator controls and measured service-level objectives for this installation. Every value is measured or persisted; nothing is estimated."
         actions={
           <>
-            {generatedAt ? <span className="text-xs text-zs-dim">Updated {formatRelative(generatedAt)}</span> : null}
+            {generatedAt ? <span className="text-xs tabular-nums text-zs-dim">Updated {formatRelative(generatedAt)}</span> : null}
             <Button onClick={refresh} disabled={overview.state.status === "loading"}>Refresh</Button>
           </>
         }
@@ -101,7 +102,7 @@ function OverviewRows({ o, onChanged }: { o: PlatformOverview; onChanged: () => 
         <ConfigCard config={o.productionConfig} />
       </div>
       <OperatorControls control={o.control} onChanged={onChanged} />
-      <InfrastructureRow o={o} />
+      <InfrastructureRow o={o} onRefresh={onChanged} />
     </>
   );
 }
@@ -110,7 +111,7 @@ function DefRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
       <dt className="text-zs-dim">{label}</dt>
-      <dd className="min-w-0 break-words text-right text-zs-text">{children}</dd>
+      <dd className="min-w-0 break-words text-right tabular-nums text-zs-text">{children}</dd>
     </div>
   );
 }
@@ -200,7 +201,7 @@ function ConfigCard({ config }: { config: PlatformOverview["productionConfig"] }
 
 // ---- storage, backups, queue backlog ------------------------------------------
 
-function InfrastructureRow({ o }: { o: PlatformOverview }) {
+function InfrastructureRow({ o, onRefresh }: { o: PlatformOverview; onRefresh: () => void }) {
   const storage = storageTone(o.storage.status);
   const backup = o.backups.latest;
   // A queue the API could not read comes back flagged (available: false) with placeholder
@@ -245,7 +246,7 @@ function InfrastructureRow({ o }: { o: PlatformOverview }) {
         <CardHead id="h-backlog" title="Queue backlog" right={<TextLink href="/admin/platform/queues">Open queues →</TextLink>} />
         {noBacklogData ? (
           <div className="mt-4">
-            <EmptyBlock title="Queue state unavailable">
+            <EmptyBlock title="Queue state unavailable" action={<Button onClick={onRefresh}>Check again</Button>}>
               {redisDown
                 ? "The queue service (Redis) is reported down, so any counts would be placeholders. This is not a report of an empty backlog."
                 : "The queue service could not be read, so there is no backlog figure to show. This is not a report of an empty backlog."}
@@ -261,7 +262,7 @@ function InfrastructureRow({ o }: { o: PlatformOverview }) {
               ].map((s) => (
                 <div key={s.label} className="rounded-lg border border-zs-line2 bg-zs-inset p-3">
                   <dt className="text-xs text-zs-dim">{s.label}</dt>
-                  <dd className={`mt-2 text-2xl font-medium tabular-nums ${s.tone}`}>{formatCount(s.value)}</dd>
+                  <dd className={cn("mt-2 text-2xl font-medium tabular-nums", s.tone)}>{formatCount(s.value)}</dd>
                 </div>
               ))}
             </dl>

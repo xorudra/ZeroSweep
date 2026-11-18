@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import { humanize } from "./format";
 import { Dot, toneText, type Tone } from "./primitives";
 import { nodeHealth } from "./Topology";
@@ -32,9 +33,9 @@ export function StatusList({ checks }: { checks: HealthChecks }) {
         // a detail that only repeats the status word adds nothing
         const detail = raw && raw.trim().toLowerCase() !== h.label ? raw : null;
         return (
-          <li key={k} className="flex min-h-[40px] items-center justify-between gap-3 border-b border-zs-line2 text-[13px] last:border-b-0">
+          <li key={k} className="flex min-h-10 items-center justify-between gap-3 border-b border-zs-line2 text-[13px] last:border-b-0">
             <span className="flex items-center gap-3 text-zs-muted"><Dot tone={h.tone} />{CHECK_LABELS[k] ?? humanize(k)}</span>
-            <span className={`text-right ${toneText(h.tone)}`}>{h.label}{detail ? <span className="block text-xs text-zs-dim">{detail}</span> : null}</span>
+            <span className={cn("text-right", toneText(h.tone))}>{h.label}{detail ? <span className="block text-xs text-zs-dim">{detail}</span> : null}</span>
           </li>
         );
       })}
