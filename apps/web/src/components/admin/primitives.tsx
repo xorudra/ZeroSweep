@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 import { formatDateTime, formatRelative } from "./format";
@@ -204,8 +205,29 @@ export function Field({ label, hint, error, children, className }: { label: stri
 // ---- tables ----------------------------------------------------------------
 
 export function TableWrap({ children, label, minWidth = 640 }: { children: ReactNode; label: string; minWidth?: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  // Stacked layout (admin.css, narrow frames): each cell shows its column's
+  // header as a label. The headers live in the thead, so stamp them onto the
+  // cells by index after render; full-width (colSpan) cells keep no label.
+  useEffect(() => {
+    const table = ref.current?.querySelector("table");
+    if (!table) return;
+    const heads = [...table.querySelectorAll("thead th")].map((th) => th.textContent?.trim() ?? "");
+    table.querySelectorAll("tbody tr").forEach((tr) => {
+      [...tr.children].forEach((cell, i) => {
+        if (cell.tagName !== "TD") return;
+        const td = cell as HTMLTableCellElement;
+        if (td.colSpan > 1 || !heads[i]) td.removeAttribute("data-label");
+        else td.dataset.label = heads[i];
+        // A cell with nothing in it (an Actions cell with no action available)
+        // would stack as a bare label; hide it in the stacked layout.
+        const blank = (td.textContent ?? "").trim() === "" && !td.querySelector("button, a, input, select, textarea");
+        td.classList.toggle("zs-cell-empty", blank);
+      });
+    });
+  });
   return (
-    <div className="relative max-w-full overflow-x-auto [container-type:inline-size]">
+    <div ref={ref} className="zs-tablewrap relative max-w-full overflow-x-auto [container-type:inline-size]">
       <table aria-label={label} className="w-full border-collapse text-left text-[13px]" style={{ minWidth }}>
         {children}
       </table>

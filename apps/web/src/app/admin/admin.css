@@ -105,3 +105,26 @@
 /* A grid with no explicit column template sizes its implicit track to its widest content, and a table's minimum
    width then pushes the whole page sideways on a phone. Grids that name their columns keep them. */
 .zs-admin .grid:not([class*="grid-cols"]) { grid-template-columns: minmax(0, 1fr); }
+
+/* Stacked tables: when a table's frame is narrower than the table itself, each row becomes a block of
+   label/value lines (TableWrap stamps each cell with its column header) instead of scrolling sideways.
+   Full-width cells (colSpan: notes, forms, empty states) stay plain blocks. */
+@container (max-width: 660px) {
+  .zs-tablewrap > table { min-width: 0 !important; }
+  .zs-tablewrap thead { display: none; }
+  .zs-tablewrap tbody, .zs-tablewrap tr, .zs-tablewrap td { display: block; }
+  .zs-tablewrap tr { border-bottom: 1px solid rgb(var(--zs-line)); padding: 6px 0; }
+  .zs-tablewrap tbody th { display: block; border-bottom: none; padding: 5px 16px; text-align: left; }
+  .zs-tablewrap td {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
+    border-bottom: none; padding-top: 5px; padding-bottom: 5px; text-align: right; overflow-wrap: anywhere;
+  }
+  .zs-tablewrap td::before {
+    content: attr(data-label); flex: none; text-align: left;
+    font-size: 12px; font-weight: 500; color: rgb(var(--zs-dim));
+  }
+  .zs-tablewrap td:not([data-label])::before { content: none; }
+  .zs-tablewrap td.zs-cell-empty { display: none; }
+  .zs-tablewrap td[colspan] { display: block; text-align: left; }
+  .zs-tablewrap td[colspan]::before { content: none; }
+}
