@@ -39,7 +39,7 @@ export function LicensesPanel({ data }: { data: CommercialData }) {
           id="h-licenses"
           title="Installed licenses"
           sub="Read-only. Licenses are installed by tenants and cannot be edited or revoked from this plane."
-          right={<><Src>GET /platform/licenses</Src><Button onClick={list.reload} disabled={list.state.status === "loading"}>Refresh</Button></>}
+          right={<><Src>GET /platform/licenses</Src><Button variant="ghost" onClick={list.reload} disabled={list.state.status === "loading"}>Refresh</Button></>}
         />
         <Section state={list.state} bare inset onRetry={list.reload} loading={<Skeleton className="h-[220px]" />}>
           {({ items }) => items.length === 0 ? (
@@ -66,7 +66,7 @@ export function LicensesPanel({ data }: { data: CommercialData }) {
                         <Td>
                           {l.organizationId
                             ? <OrgCell name={data.orgName(l.organizationId)} id={l.organizationId} />
-                            : <span className="block font-semibold text-zs-text">Platform-wide</span>}
+                            : <span className="block font-medium text-zs-text">Platform-wide</span>}
                           {l.organization ? <span className="block text-xs text-zs-dim">licensed to {l.organization}</span> : null}
                         </Td>
                         <Td>
@@ -99,19 +99,19 @@ export function LicensesPanel({ data }: { data: CommercialData }) {
         <CardHead title="How licenses behave" id="h-lic-how" />
         <ul className="mt-3 grid gap-4 text-[13px] sm:grid-cols-2">
           <li>
-            <b className="block font-semibold text-zs-text">Tenants install them</b>
+            <b className="block font-medium text-zs-text">Tenants install them</b>
             <span className="mt-1 block text-xs leading-relaxed text-zs-dim">A tenant with the MANAGE_LICENSE permission installs a signed (Ed25519) license. The platform checks the signature and dates and stores the result. This plane never creates or edits licenses.</span>
           </li>
           <li>
-            <b className="block font-semibold text-zs-text">Stored is not always current</b>
+            <b className="block font-medium text-zs-text">Stored is not always current</b>
             <span className="mt-1 block text-xs leading-relaxed text-zs-dim">The stored status is refreshed only when a tenant opens its license view, so a license can still read Expiring after its end date. That refresh also records LICENSE_EXPIRED.</span>
           </li>
           <li>
-            <b className="block font-semibold text-zs-text">Expiry and grace</b>
+            <b className="block font-medium text-zs-text">Expiry and grace</b>
             <span className="mt-1 block text-xs leading-relaxed text-zs-dim">A license reads Expiring for its last 30 days. After the end date a grace period applies (PRODUCT_LICENSE_GRACE_DAYS, default 14) and paid capabilities keep working. After that they are restricted; data, login and export are preserved.</span>
           </li>
           <li>
-            <b className="block font-semibold text-zs-text">No revocation yet</b>
+            <b className="block font-medium text-zs-text">No revocation yet</b>
             <span className="mt-1 block text-xs leading-relaxed text-zs-dim">Nothing passes a revocation list to the check and there is no revoke route, so a Revoked status cannot occur today.</span>
           </li>
         </ul>

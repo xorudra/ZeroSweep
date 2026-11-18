@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { orgLabel } from "./commercial-data";
-import { Mono, Select, Src } from "./primitives";
+import { chipClass, Mono, Select, Src } from "./primitives";
 import type { OrgRow } from "./types";
 
 /** An organization as a table cell: its name with a short id, or the short id alone when the name is not loaded. */
@@ -10,7 +10,7 @@ export function OrgCell({ name, id }: { name: string | null; id: string }) {
   const l = orgLabel(name, id);
   return (
     <>
-      <span className="block font-semibold text-zs-text">{l.primary}</span>
+      <span className="block font-medium text-zs-text">{l.primary}</span>
       {l.secondary ? <Mono className="text-zs-dim" title={id}>{l.secondary}…</Mono> : <Mono className="text-zs-dim" title={id}>id only</Mono>}
     </>
   );
@@ -63,10 +63,7 @@ export function Chips<T extends string>({
           type="button"
           aria-pressed={value === o.key}
           onClick={() => onChange(o.key)}
-          className={
-            "inline-flex min-h-[36px] items-center gap-2 rounded-full border px-3.5 text-[13px] transition-colors " +
-            (value === o.key ? "border-zs-accent bg-zs-accent/15 font-semibold text-zs-text" : "border-zs-line bg-zs-inset text-zs-muted hover:bg-zs-hover hover:text-zs-text")
-          }
+          className={chipClass(value === o.key)}
         >
           {o.label}
           {o.count !== undefined ? <span className="tabular-nums text-zs-dim">{o.count}</span> : null}

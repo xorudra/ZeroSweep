@@ -39,7 +39,7 @@ export function BillingPanel({ data }: { data: CommercialData }) {
 function ProviderBody({ billing }: { billing: BillingStatus }) {
   return (
     <>
-      <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-5 gap-y-2.5 text-[13px]">
+      <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-5 gap-y-3 text-[13px]">
         <dt className="text-zs-dim">Status</dt>
         <dd className="text-right"><Pill tone={billingTone(billing.status)}>{billingLabel(billing.status)}</Pill></dd>
         <dt className="text-zs-dim">Provider</dt>
@@ -127,7 +127,7 @@ function ManualInvoiceCard({ data, enabled, known }: { data: CommercialData; ena
               <TextInput value={invoiceId} onChange={(e) => setInvoiceId(e.target.value)} className="font-mono" maxLength={200} autoComplete="off" />
             </Field>
           </div>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 min-[1000px]:grid-cols-3">
             <Field label="Status" error={touched ? statusError : null} hint="Free text, such as OPEN, PAID or VOID.">
               <TextInput value={status} onChange={(e) => setStatus(e.target.value)} maxLength={64} autoComplete="off" />
             </Field>
@@ -170,7 +170,7 @@ function MovesCard() {
       <CardHead id="h-moves" title="What moves a subscription" sub="Every path that changes a subscription’s status." />
       <ul className="mt-3 grid gap-3 text-[13px]">
         {moves.map(([title, text]) => (
-          <li key={title}><b className="block font-semibold text-zs-text">{title}</b><span className="block text-xs leading-relaxed text-zs-dim">{text}</span></li>
+          <li key={title}><b className="block font-medium text-zs-text">{title}</b><span className="block text-xs leading-relaxed text-zs-dim">{text}</span></li>
         ))}
       </ul>
       <p className="mt-4 text-xs leading-relaxed text-zs-dim">

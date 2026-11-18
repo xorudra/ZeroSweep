@@ -3,9 +3,7 @@
 import { Fragment, useState, type ChangeEvent } from "react";
 import { ConfirmPanel } from "./confirm-panel";
 import { formatBytes, formatDate, formatDuration, formatRelative, humanize, shortId } from "./format";
-import {
-  Button, Callout, Card, CardHead, Field, Kpi, Mono, PageTitle, Pill, Src, TableWrap, Td, TextInput, Th, When,
-} from "./primitives";
+import { Button, Callout, Card, CardHead, Field, Kpi, KpiGrid, Mono, PageTitle, Pill, RowBox, Src, TableWrap, Td, TextInput, Th, When } from "./primitives";
 import { EmptyBlock, Section, Skeleton } from "./states";
 import { runStatusTone } from "./tones";
 import type { BackupRow, RestoreChecks, RestoreRow } from "./types";
@@ -90,16 +88,14 @@ export function BackupsScreen() {
         actions={<Button onClick={list.reload} disabled={list.state.status === "loading"}>Refresh</Button>}
       />
       <div className="grid gap-4">
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(240px,100%),1fr))] gap-4">
+        <KpiGrid count={3}>
           <Kpi
             label="Latest backup"
-            swatch="#CB3CFF"
             value={items ? (latest ? formatRelative(latest.startedAt) : "None") : "—"}
             foot={latest ? <Pill tone={runStatusTone(latest.status)}>{humanize(latest.status)}</Pill> : items ? <span>No backup has been recorded</span> : null}
           />
           <Kpi
             label="Latest completed backup"
-            swatch="#2FD673"
             value={items ? (latestCompleted ? formatRelative(latestCompleted.startedAt) : "None") : "—"}
             foot={
               latestCompleted
@@ -109,11 +105,10 @@ export function BackupsScreen() {
           />
           <Kpi
             label="Backups on record"
-            swatch="#57C7FF"
             value={items ? String(items.length) : "—"}
             foot={items && items.length >= 50 ? <span>Showing the 50 most recent</span> : null}
           />
-        </div>
+        </KpiGrid>
 
         <Card labelledBy="h-start">
           <CardHead
@@ -122,7 +117,7 @@ export function BackupsScreen() {
             sub="Runs pg_dump, encrypts the dump with AES-256, records its SHA-256 checksum and stamps a retain-until date."
             right={<Src>POST /platform/backups</Src>}
           />
-          <ul className="mt-3.5 grid gap-1.5 text-xs leading-relaxed text-zs-dim">
+          <ul className="mt-4 grid gap-2 text-xs leading-relaxed text-zs-dim">
             <li>Backups are encrypted or they do not happen. Without <Mono>PLATFORM_BACKUP_PASSPHRASE_FILE</Mono> and a private <Mono>PLATFORM_BACKUP_DIR</Mono> the backup is refused — nothing is written in plaintext.</li>
             <li>The request stays open until the dump finishes, so keep this page open; a large database can take several minutes.</li>
             <li>Only PostgreSQL backups run from here. Object-storage and provider-native backups run through their own tooling.</li>
@@ -156,10 +151,10 @@ export function BackupsScreen() {
                 </div>
               ) : (
                 <>
-                  <TableWrap label="Backups" minWidth={1040}>
+                  <TableWrap label="Backups" minWidth={860}>
                     <thead>
                       <tr>
-                        <Th>Status</Th><Th>Started</Th><Th>Size</Th><Th>Duration</Th><Th>Checksum</Th><Th>Encryption</Th><Th>Retain until</Th>
+                        <Th>Status</Th><Th>Started</Th><Th>Size</Th><Th>Encryption</Th><Th>Retain until</Th>
                         <Th><span className="sr-only">Actions</span></Th>
                       </tr>
                     </thead>
@@ -176,7 +171,7 @@ export function BackupsScreen() {
                       ))}
                     </tbody>
                   </TableWrap>
-                  <p className="px-5 py-3.5 text-[11px] leading-relaxed text-zs-dim">
+                  <p className="px-5 py-4 text-xs leading-relaxed text-zs-dim">
                     The retain-until date is recorded on each backup (30 days by default). The platform does not delete a backup file when that date passes —
                     your storage lifecycle rules or an operator do.
                   </p>
@@ -205,23 +200,34 @@ function BackupRows({
           <Pill tone={runStatusTone(b.status)}>{humanize(b.status)}</Pill>
           <span className="mt-1 block text-xs text-zs-dim">{humanize(b.kind)} · <Mono title={b.id}>{shortId(b.id)}</Mono></span>
         </Td>
-        <Td className="align-top"><When value={b.startedAt} /></Td>
-        <Td className="align-top tabular-nums">{b.sizeBytes ? formatBytes(b.sizeBytes) : "—"}</Td>
-        <Td className="align-top tabular-nums">{b.durationMs !== null ? formatDuration(b.durationMs) : "—"}</Td>
-        <Td className="align-top">{b.checksumSha256 ? <Mono title={b.checksumSha256}>{b.checksumSha256.slice(0, 12)}…</Mono> : "—"}</Td>
+        <Td className="align-top">
+          <When value={b.startedAt} />
+          {b.durationMs !== null ? <span className="mt-1 block whitespace-nowrap text-xs text-zs-dim">Took {formatDuration(b.durationMs)}</span> : null}
+        </Td>
+        <Td className="align-top tabular-nums whitespace-nowrap">{b.sizeBytes ? formatBytes(b.sizeBytes) : "—"}</Td>
         <Td className="align-top">
           {completed ? <Pill tone={b.encrypted ? "ok" : "err"}>{b.encrypted ? "Encrypted" : "Not encrypted"}</Pill> : "—"}
+          {b.checksumSha256 ? (
+            <span className="mt-1 block whitespace-nowrap text-xs text-zs-dim">SHA-256 <Mono title={b.checksumSha256}>{b.checksumSha256.slice(0, 8)}…</Mono></span>
+          ) : null}
         </Td>
         <Td className="align-top">
           {b.retentionExpiresAt ? formatDate(b.retentionExpiresAt) : "—"}
           {pastRetention ? <span className="mt-1 block"><Pill tone="warn">Past retain-until</Pill></span> : null}
         </Td>
         <Td className="whitespace-nowrap text-right align-top">
-          <span className="inline-flex flex-wrap justify-end gap-2">
-            <Button aria-expanded={mine === "history"} onClick={() => setPanel(mine === "history" ? null : { id: b.id, mode: "history" })}>
-              Restore tests<span className="sr-only"> for backup {shortId(b.id)}</span>
+          <span className="inline-flex justify-end gap-1">
+            <Button
+              variant="ghost"
+              className={mine === "history" ? "bg-zs-hover px-3 text-zs-text" : "px-3"}
+              aria-expanded={mine === "history"}
+              onClick={() => setPanel(mine === "history" ? null : { id: b.id, mode: "history" })}
+            >
+              History<span className="sr-only"> of restore tests for backup {shortId(b.id)}</span>
             </Button>
             <Button
+              variant="ghost"
+              className={mine === "restore" ? "bg-zs-hover px-3 text-zs-text" : "px-3"}
               aria-expanded={mine === "restore"}
               disabled={!completed || locked}
               title={completed ? undefined : "Only a completed backup can be restored."}
@@ -234,24 +240,28 @@ function BackupRows({
       </tr>
       {b.errorSummary ? (
         <tr>
-          <Td colSpan={8} className="bg-zs-err/5">
-            <span className="text-xs font-medium text-zs-err-t">Failure: </span>
-            <span className="break-words text-xs text-zs-muted">{b.errorSummary}</span>
+          <Td colSpan={6} className="bg-zs-inset/40">
+            <RowBox>
+              <span className="text-xs font-medium text-zs-err-t">Failure: </span>
+              <span className="break-words text-xs text-zs-muted">{b.errorSummary}</span>
+            </RowBox>
           </Td>
         </tr>
       ) : null}
       {mine === "history" ? (
-        <tr><Td colSpan={8}><RestoreHistory backupId={b.id} /></Td></tr>
+        <tr><Td colSpan={6}><RowBox><RestoreHistory backupId={b.id} /></RowBox></Td></tr>
       ) : null}
       {mine === "restore" ? (
         <tr>
-          <Td colSpan={8}>
-            <RestorePanel
-              backup={b}
-              action={restore}
-              onCancel={() => setPanel(null)}
-              onFinished={() => setPanel({ id: b.id, mode: "history" })}
-            />
+          <Td colSpan={6}>
+            <RowBox>
+              <RestorePanel
+                backup={b}
+                action={restore}
+                onCancel={() => setPanel(null)}
+                onFinished={() => setPanel({ id: b.id, mode: "history" })}
+              />
+            </RowBox>
           </Td>
         </tr>
       ) : null}
@@ -322,7 +332,7 @@ function RestoreHistory({ backupId }: { backupId: string }) {
   const restores = useAdminData<{ items: RestoreRow[] }>(`/platform/backups/${encodeURIComponent(backupId)}/restores`);
   return (
     <div className="py-1">
-      <p className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs font-semibold text-zs-muted">
+      <p className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs font-medium text-zs-muted">
         <span>Restore tests for this backup</span>
         <Src>GET /platform/backups/:id/restores</Src>
       </p>
@@ -333,7 +343,7 @@ function RestoreHistory({ backupId }: { backupId: string }) {
           ) : (
             <ul className="grid gap-3">
               {items.map((r) => <RestoreItem key={r.id} r={r} />)}
-              <li className="text-[11px] text-zs-dim">The 20 most recent restores are listed.</li>
+              <li className="text-xs text-zs-dim">The 20 most recent restores are listed.</li>
             </ul>
           )
         }
@@ -346,7 +356,7 @@ function RestoreItem({ r }: { r: RestoreRow }) {
   const took = r.completedAt ? Date.parse(r.completedAt) - Date.parse(r.startedAt) : null;
   return (
     <li className="rounded-lg border border-zs-line bg-zs-inset p-4">
-      <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-zs-text">
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-zs-text">
         <Pill tone={runStatusTone(r.status)}>{humanize(r.status)}</Pill>
         <span>into <Mono className="text-zs-text">{r.targetDatabase}</Mono></span>
         {r.isRestoreTest ? <Pill>Restore test</Pill> : null}

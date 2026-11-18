@@ -95,7 +95,7 @@ export function SubscriptionsPanel({ data }: { data: CommercialData }) {
                         {s.planVersion?.version !== undefined ? <span className="block text-xs text-zs-dim">version {s.planVersion.version}</span> : null}
                       </Td>
                       <Td>
-                        <span className="flex flex-wrap gap-1.5">
+                        <span className="flex flex-wrap gap-2">
                           <Pill tone={subscriptionTone(s.status)}>{humanize(s.status)}</Pill>
                           {s.cancelAtPeriodEnd ? <Pill tone="warn">Ends at period end</Pill> : null}
                         </span>
@@ -164,7 +164,7 @@ function NewSubscriptionForm({
   return (
     <form onSubmit={submit} aria-label="New subscription" noValidate className="grid gap-4 rounded-lg border border-zs-ctl bg-zs-inset p-4">
       <div>
-        <p className="text-[13px] font-semibold text-zs-text">New subscription</p>
+        <p className="text-[13px] font-medium text-zs-text">New subscription</p>
         <p className="mt-1 text-xs leading-relaxed text-zs-dim">
           Attaches an organization to the newest version of an ACTIVE plan and copies that version’s quotas onto the organization, replacing its
           current quota policy for every dimension the plan sets. Use it for contract customers and corrections; signup creates its own.
@@ -282,7 +282,7 @@ function TrialsCard({ data, onSwept }: { data: CommercialData; onSwept: (message
                 <tr key={t.id}>
                   <Td><OrgCell name={data.orgName(t.organizationId)} id={t.organizationId} /></Td>
                   <Td>
-                    <span className="flex flex-wrap gap-1.5">
+                    <span className="flex flex-wrap gap-2">
                       <Pill tone={trialTone(t.status)}>{humanize(t.status)}</Pill>
                       {isOverdue(t, now) ? <Pill tone="warn">Overdue</Pill> : null}
                     </span>

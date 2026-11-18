@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Chips } from "./commercial-bits";
 import { LIST_CAP } from "./commercial-data";
 import { formatCount, formatDateTimeUtc, formatRelative, shortId } from "./format";
-import { Button, Callout, Card, CardHead, Kpi, Mono, PageTitle, Pill, Src, TableWrap, Td, TextInput, Th } from "./primitives";
+import { Button, Callout, Card, CardHead, Kpi, KpiGrid, Mono, PageTitle, Pill, Src, TableWrap, Td, TextInput, Th } from "./primitives";
 import { EmptyBlock, ForbiddenBlock, Section, Skeleton } from "./states";
 import { effectiveSession, sessionLabel, sessionTone } from "./support-info";
 import { SessionDetail } from "./support-detail";
@@ -61,22 +61,20 @@ export function SupportScreen() {
         <Card><ForbiddenBlock /></Card>
       ) : (
         <div className="grid gap-4">
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(210px,100%),1fr))] gap-4">
-            <Kpi label="Active now" swatch="#2FD673" value={count("ACTIVE") !== null ? formatCount(count("ACTIVE")) : dash} foot={<span>Approved and inside the window</span>} />
+          <KpiGrid count={4}>
+            <Kpi label="Active now" value={count("ACTIVE") !== null ? formatCount(count("ACTIVE")) : dash} foot={<span>Approved and inside the window</span>} />
             <Kpi
               label="Awaiting approval"
-              swatch="#F5C542"
               value={count("PENDING_APPROVAL") !== null ? formatCount(count("PENDING_APPROVAL")) : dash}
               foot={<span>Grant nothing until a tenant approves</span>}
             />
             <Kpi
               label="Past their window, still open"
-              swatch="#57C7FF"
               value={staleOpen !== null ? <span className={staleOpen > 0 ? "text-zs-warn" : undefined}>{formatCount(staleOpen)}</span> : dash}
               foot={<span>{staleOpen === null ? "Not loaded" : staleOpen > 0 ? "Close each record to match reality" : "Nothing stale"}</span>}
             />
-            <Kpi label="Sessions loaded" swatch="#6C5CE7" value={items ? formatCount(items.length) : dash} foot={items && items.length >= LIST_CAP ? <span>The API lists the {LIST_CAP} newest</span> : null} />
-          </div>
+            <Kpi label="Sessions loaded" value={items ? formatCount(items.length) : dash} foot={items && items.length >= LIST_CAP ? <span>The API lists the {LIST_CAP} newest</span> : null} />
+          </KpiGrid>
 
           {notice ? (
             <Callout tone="ok">
@@ -88,13 +86,13 @@ export function SupportScreen() {
           ) : null}
 
           <div className="flex flex-wrap items-start gap-4">
-            <div className="grid min-w-0 flex-[3_1_480px] max-w-full gap-4">
+            <div className="min-w-0 flex-[3_1_480px] max-w-full">
               <Card padded={false} labelledBy="h-sessions">
                 <CardHead
                   className="p-5 pb-4"
                   id="h-sessions"
                   title="Support sessions"
-                  sub="Newest first. Approval is a tenant action, so this page has no Approve button."
+                  sub="Newest first. Select a row for its reason, scope and audit trail. Approval is a tenant action, so this page has no Approve button."
                   right={<Src>GET /platform/support-access</Src>}
                 />
                 <div className="grid gap-3 px-5 pb-4">
@@ -108,7 +106,7 @@ export function SupportScreen() {
                       count: withState ? (f.key === "ALL" ? withState.length : withState.filter((x) => x.eff.state === f.key).length) : undefined,
                     }))}
                   />
-                  <label className="grid gap-1.5">
+                  <label className="grid gap-2">
                     <span className="sr-only">Search sessions by organization or session id</span>
                     <TextInput type="search" placeholder="Search by organization or session id" value={query} onChange={(e) => setQuery(e.target.value)} />
                   </label>
@@ -141,8 +139,8 @@ export function SupportScreen() {
                               <tr key={s.id} className={open ? "bg-zs-hover" : undefined}>
                                 <Td>
                                   <button type="button" aria-pressed={open} onClick={() => setSelected(s.id)} className="block min-h-[40px] w-full text-left">
-                                    <span className="block font-semibold text-zs-text">{nameOf(s.organizationId) ?? `Organization ${shortId(s.organizationId)}…`}</span>
-                                    <Mono className="block text-[11px] text-zs-dim" title={s.id}>session {shortId(s.id)}…</Mono>
+                                    <span className="block font-medium text-zs-text">{nameOf(s.organizationId) ?? `Organization ${shortId(s.organizationId)}…`}</span>
+                                    <Mono className="block text-xs text-zs-dim" title={s.id}>session {shortId(s.id)}…</Mono>
                                   </button>
                                 </Td>
                                 <Td>
@@ -166,40 +164,32 @@ export function SupportScreen() {
                   expiry time.
                 </p>
               </Card>
-
-              <RequestForm
-                orgs={orgList}
-                orgsReady={orgs.state.status === "ready"}
-                onRetryOrgs={orgs.reload}
-                onCreated={(session, orgName) => {
-                  setNotice(`Requested access to ${orgName}. Session ${shortId(session.id)}… is awaiting approval and grants nothing yet. Give its id to an OWNER or ADMIN of that organization. Audited as SUPPORT_ACCESS_STARTED.`);
-                  setSelected(session.id);
-                  sessions.reload();
-                }}
-              />
             </div>
 
-            <div className="grid min-w-0 flex-[2_1_380px] max-w-full gap-4">
-              {current ? (
-                <>
-                  <SessionDetail
-                    key={current.id}
-                    session={current}
-                    orgName={nameOf(current.organizationId)}
-                    onClose={() => setSelected(null)}
-                    onChanged={(message) => { setNotice(message); sessions.reload(); }}
-                  />
-                  <AuditTrail key={current.organizationId} orgId={current.organizationId} orgName={nameOf(current.organizationId)} session={current} />
-                </>
-              ) : (
-                <>
-                  <Card><EmptyBlock title="Select a session">Choose one from the list to see its reason, scope, lifecycle, actions and the audit trail for its organization.</EmptyBlock></Card>
-                  <HowItWorks />
-                </>
-              )}
-            </div>
+            {current ? (
+              <div className="grid min-w-0 flex-[2_1_380px] max-w-full gap-4">
+                <SessionDetail
+                  key={current.id}
+                  session={current}
+                  orgName={nameOf(current.organizationId)}
+                  onClose={() => setSelected(null)}
+                  onChanged={(message) => { setNotice(message); sessions.reload(); }}
+                />
+                <AuditTrail key={current.organizationId} orgId={current.organizationId} orgName={nameOf(current.organizationId)} session={current} />
+              </div>
+            ) : null}
           </div>
-          {current ? <HowItWorks /> : null}
+          <RequestForm
+            orgs={orgList}
+            orgsReady={orgs.state.status === "ready"}
+            onRetryOrgs={orgs.reload}
+            onCreated={(session, orgName) => {
+              setNotice(`Requested access to ${orgName}. Session ${shortId(session.id)}… is awaiting approval and grants nothing yet. Give its id to an OWNER or ADMIN of that organization. Audited as SUPPORT_ACCESS_STARTED.`);
+              setSelected(session.id);
+              sessions.reload();
+            }}
+          />
+          <HowItWorks />
         </div>
       )}
     </div>
@@ -216,9 +206,9 @@ function HowItWorks() {
   return (
     <Card labelledBy="h-how-support">
       <CardHead id="h-how-support" title="How support access works" sub="The rules the API applies today, and where it stops." />
-      <ol className="mt-3 grid gap-4 text-[13px]">
+      <ol className="mt-4 grid gap-4 text-[13px] min-[560px]:grid-cols-2 min-[1230px]:grid-cols-4">
         {steps.map(([title, text]) => (
-          <li key={title}><b className="block font-semibold text-zs-text">{title}</b><span className="mt-1 block text-xs leading-relaxed text-zs-dim">{text}</span></li>
+          <li key={title}><b className="block font-medium text-zs-text">{title}</b><span className="mt-1 block text-xs leading-relaxed text-zs-dim">{text}</span></li>
         ))}
       </ol>
     </Card>

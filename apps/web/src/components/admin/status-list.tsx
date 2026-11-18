@@ -25,14 +25,16 @@ export function overallStatus(status: string): { tone: Tone; text: string } {
 
 export function StatusList({ checks }: { checks: HealthChecks }) {
   return (
-    <ul className="mt-3.5">
+    <ul className="mt-4">
       {checkKeys(checks).map((k) => {
         const h = nodeHealth(checks, k);
-        const detail = checks[k]?.detail;
+        const raw = checks[k]?.detail;
+        // a detail that only repeats the status word adds nothing
+        const detail = raw && raw.trim().toLowerCase() !== h.label ? raw : null;
         return (
           <li key={k} className="flex min-h-[40px] items-center justify-between gap-3 border-b border-zs-line2 text-[13px] last:border-b-0">
-            <span className="flex items-center gap-2.5 text-zs-muted"><Dot tone={h.tone} />{CHECK_LABELS[k] ?? humanize(k)}</span>
-            <span className={`text-right ${toneText(h.tone)}`}>{h.label}{detail ? <span className="block text-[11px] text-zs-dim">{detail}</span> : null}</span>
+            <span className="flex items-center gap-3 text-zs-muted"><Dot tone={h.tone} />{CHECK_LABELS[k] ?? humanize(k)}</span>
+            <span className={`text-right ${toneText(h.tone)}`}>{h.label}{detail ? <span className="block text-xs text-zs-dim">{detail}</span> : null}</span>
           </li>
         );
       })}

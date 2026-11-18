@@ -12,7 +12,7 @@ export function SloSection({ state, onRetry }: { state: LoadState<{ items: SloIt
     <section aria-labelledby="h-slo">
       <div className="mb-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div>
-          <h2 id="h-slo" className="text-[15px] font-semibold text-zs-text">Service level objectives</h2>
+          <h2 id="h-slo" className="text-[15px] font-medium text-zs-text">Service level objectives</h2>
           <p className="mt-1 text-xs text-zs-dim">Measured from persisted rows only. Where nothing was measured, the status says so and no figure is claimed.</p>
         </div>
         <Src>GET /platform/slos</Src>
@@ -20,13 +20,13 @@ export function SloSection({ state, onRetry }: { state: LoadState<{ items: SloIt
       <Section
         state={state}
         onRetry={onRetry}
-        loading={<div className="grid grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] gap-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[220px]" />)}</div>}
+        loading={<div className="grid grid-cols-1 gap-4 min-[1130px]:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[220px]" />)}</div>}
       >
         {({ items }) =>
           items.length === 0 ? (
             <Card><EmptyBlock title="No SLO definitions" /></Card>
           ) : (
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] gap-4">
+            <div className="grid grid-cols-1 gap-4 min-[1130px]:grid-cols-3">
               {items.map((s) => <SloCard key={`${s.kind}-${s.name}`} s={s} />)}
             </div>
           )
@@ -47,18 +47,18 @@ function SloCard({ s }: { s: SloItem }) {
     : over ? `${formatCount(Math.round(-budget * 100))}% over budget`
     : `${Math.floor(left * 100)}% left`;
   return (
-    <Card className="flex flex-col gap-3.5">
+    <Card className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
         <div className="min-w-0">
-          <h3 className="mb-1.5 text-sm font-semibold leading-snug text-zs-text">{s.name}</h3>
+          <h3 className="mb-2 text-sm font-medium leading-snug text-zs-text">{s.name}</h3>
           <Src>{s.kind}</Src>
         </div>
         <Pill tone={sloTone(r.status)}>{sloLabel(r.status)}</Pill>
       </div>
       {measured ? (
-        <p className={`text-[32px] font-semibold leading-none tabular-nums ${r.status === "BREACHED" ? "text-zs-err-t" : "text-zs-text"}`}>{formatRatio(r.ratio)}</p>
+        <p className={`text-[32px] font-medium leading-none tabular-nums ${r.status === "BREACHED" ? "text-zs-err-t" : "text-zs-text"}`}>{formatRatio(r.ratio)}</p>
       ) : (
-        <p className="text-lg font-semibold leading-snug text-zs-muted">No figure claimed</p>
+        <p className="text-lg font-medium leading-snug text-zs-muted">No figure claimed</p>
       )}
       <p className="min-h-[36px] text-xs leading-relaxed text-zs-muted">
         {measured
@@ -68,10 +68,10 @@ function SloCard({ s }: { s: SloItem }) {
       <div>
         <p className="flex justify-between text-xs font-medium text-zs-muted">
           <span>Error budget</span>
-          <b className={`font-semibold tabular-nums ${over ? "text-zs-err-t" : "text-zs-text"}`}>{budgetText}</b>
+          <b className={`font-medium tabular-nums ${over ? "text-zs-err-t" : "text-zs-text"}`}>{budgetText}</b>
         </p>
-        <div aria-hidden="true" className="mt-1.5 h-2 rounded-full bg-zs-line">
-          <div className="h-2 rounded-full bg-zs-ok" style={{ width: `${Math.floor(left * 100)}%` }} />
+        <div aria-hidden="true" className="mt-2 h-1.5 rounded-sm bg-zs-line">
+          <div className="h-1.5 rounded-sm bg-zs-ok" style={{ width: `${Math.floor(left * 100)}%` }} />
         </div>
       </div>
       <p className="mt-auto flex flex-wrap justify-between gap-x-3 gap-y-1 border-t border-zs-line2 pt-3 text-xs text-zs-dim">

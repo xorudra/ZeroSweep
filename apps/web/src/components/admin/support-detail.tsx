@@ -41,7 +41,7 @@ export function SessionDetail({
         sub={<>session <Mono title={s.id}>{shortId(s.id)}…</Mono> · org <Mono title={s.organizationId}>{shortId(s.organizationId)}…</Mono></>}
         right={<><Src>GET /platform/support-access</Src><Button variant="ghost" onClick={onClose}>Close</Button></>}
       />
-      <div className="mt-3.5 flex flex-wrap gap-1.5">
+      <div className="mt-4 flex flex-wrap gap-2">
         <Pill tone={sessionTone(eff.state)}>{sessionLabel(eff.state)}</Pill>
         {eff.stale ? <Pill>Stored: {humanize(stored)}</Pill> : null}
         {sameAccount ? <Pill tone="warn">Same account</Pill> : null}
@@ -63,7 +63,7 @@ export function SessionDetail({
         </div>
       ) : null}
 
-      <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-5 gap-y-2.5 text-[13px]">
+      <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-5 gap-y-3 text-[13px]">
         <Def label="Requested by"><Mono title={s.operatorId}>{shortId(s.operatorId)}…</Mono></Def>
         <Def label="Approved by">{s.approvedById ? <Mono title={s.approvedById}>{shortId(s.approvedById)}…</Mono> : <span className="text-zs-dim">Not approved</span>}</Def>
         <Def label="Requested"><Mono>{formatDateTimeUtc(s.createdAt)} UTC</Mono></Def>
@@ -76,21 +76,21 @@ export function SessionDetail({
       <p className="mt-3 text-xs leading-relaxed text-zs-dim">The window is counted from the request, not from approval, so a slow approval shortens it.</p>
 
       <div className="mt-5 border-t border-zs-line2 pt-4">
-        <h3 className="text-[13px] font-semibold text-zs-text">Reason and scope</h3>
+        <h3 className="text-[13px] font-medium text-zs-text">Reason and scope</h3>
         <p className="mt-2 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-zs-muted">{s.reason}</p>
-        <p className="mt-3 text-xs font-semibold text-zs-muted">Areas in scope</p>
+        <p className="mt-3 text-xs font-medium text-zs-muted">Areas in scope</p>
         {areas.length > 0 ? (
-          <ul aria-label="Areas in scope" className="mt-1.5 flex flex-wrap gap-1.5">{areas.map((a) => <li key={a}><Pill>{a}</Pill></li>)}</ul>
+          <ul aria-label="Areas in scope" className="mt-2 flex flex-wrap gap-2">{areas.map((a) => <li key={a}><Pill>{a}</Pill></li>)}</ul>
         ) : (
           <p className="mt-1 text-xs text-zs-dim">None listed. The API accepts an empty list.</p>
         )}
-        <p className="mt-2 text-[11px] text-zs-dim">Free-text labels. Nothing in the API enforces them yet.</p>
+        <p className="mt-2 text-xs text-zs-dim">Free-text labels. Nothing in the API enforces them yet.</p>
       </div>
 
       <div className="mt-5 border-t border-zs-line2 pt-4">
-        <h3 className="text-[13px] font-semibold text-zs-text">Lifecycle</h3>
+        <h3 className="text-[13px] font-medium text-zs-text">Lifecycle</h3>
         <p className="mt-1 text-xs text-zs-dim">The stored state is filled; outlined states are where it can go. Expired and Revoked exist in the database, but nothing sets them.</p>
-        <ol aria-label="Session states" className="mt-3 flex flex-wrap gap-1.5">
+        <ol aria-label="Session states" className="mt-3 flex flex-wrap gap-2">
           {SESSION_STATES.map((st) => {
             const current = st === stored;
             const next = moves.some((m) => m.to === st);
@@ -98,7 +98,7 @@ export function SessionDetail({
               <li
                 key={st}
                 className={
-                  "rounded-full border px-2.5 py-1 text-[11px] font-semibold " +
+                  "rounded-md border px-3 py-1 text-xs font-medium " +
                   (current ? "border-zs-accent bg-zs-accent text-zs-on-accent" : next ? "border-zs-ctl text-zs-text" : "border-zs-line2 text-zs-dim")
                 }
               >
@@ -111,7 +111,7 @@ export function SessionDetail({
         {moves.length > 0 ? (
           <ul aria-label="Moves from the stored state" className="mt-3 grid gap-2 text-xs text-zs-muted">
             {moves.map((m) => (
-              <li key={m.to}><b className="font-semibold text-zs-text">→ {sessionLabel(m.to)}</b><span className="block text-zs-dim">{m.note}</span></li>
+              <li key={m.to}><b className="font-medium text-zs-text">→ {sessionLabel(m.to)}</b><span className="block text-zs-dim">{m.note}</span></li>
             ))}
           </ul>
         ) : (
@@ -122,7 +122,7 @@ export function SessionDetail({
       </div>
 
       <div className="mt-5 border-t border-zs-line2 pt-4">
-        <h3 className="text-[13px] font-semibold text-zs-text">Operator actions</h3>
+        <h3 className="text-[13px] font-medium text-zs-text">Operator actions</h3>
         <p className="mt-1 text-xs text-zs-dim">
           Platform administrators only (MANAGE_SUPPORT_ACCESS). Every button here calls POST /platform/support-access/:id/end and is audited as SUPPORT_ACCESS_ENDED.
           There is no Approve button: an OWNER or ADMIN of the organization approves from their own side.

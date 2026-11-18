@@ -2,7 +2,7 @@
 
 import { BarRow, Sparkline, StackBar, sparkSummary } from "@/components/admin/charts";
 import { formatCount, formatDate, formatRelative, humanize } from "@/components/admin/format";
-import { Button, Card, CardHead, Kpi, PageTitle, Pill, Src, TableWrap, Td, Th } from "@/components/admin/primitives";
+import { Button, Card, CardHead, Kpi, KpiGrid, PageTitle, Pill, Src, TableWrap, Td, Th } from "@/components/admin/primitives";
 import { EmptyBlock, Section, Skeleton } from "@/components/admin/states";
 import { StatusList, overallStatus } from "@/components/admin/status-list";
 import { Topology } from "@/components/admin/Topology";
@@ -16,20 +16,26 @@ import { useAdminData } from "@/components/admin/use-admin-data";
  */
 
 const SEVERITY_ORDER = ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"];
+/** Severity is the one place on this screen with several hues, and each one means something: warm for what needs action, grey for the rest. */
 const SEVERITY_COLORS: Record<string, string> = {
-  CRITICAL: "#FF5C7A", HIGH: "#FF9F43", MEDIUM: "#F5C542", LOW: "#57C7FF", INFO: "#8F99C4",
+  CRITICAL: "rgb(var(--zs-err))", HIGH: "rgb(230 124 68)", MEDIUM: "rgb(var(--zs-warn))", LOW: "rgb(var(--zs-muted))", INFO: "rgb(var(--zs-dim) / 0.6)",
 };
+const NEUTRAL_BAR = "rgb(var(--zs-dim))";
 const SCAN_ORDER = ["COMPLETED", "RUNNING", "QUEUED", "PENDING", "PAUSED", "FAILED", "CANCELLED"];
 const SCAN_COLORS: Record<string, string> = {
-  COMPLETED: "#2FD673", RUNNING: "#57C7FF", QUEUED: "#6C5CE7", PENDING: "#6C5CE7", PAUSED: "#F5C542", FAILED: "#FF5C7A", CANCELLED: "#8F99C4",
+  COMPLETED: "rgb(var(--zs-ok))", RUNNING: "rgb(var(--zs-accent))", QUEUED: "rgb(var(--zs-dim))", PENDING: "rgb(var(--zs-dim))",
+  PAUSED: "rgb(var(--zs-warn))", FAILED: "rgb(var(--zs-err))", CANCELLED: "rgb(var(--zs-ctl-line))",
 };
 
+/** The change against the prior window. The arrow carries the colour; zero is "no change", not a green arrow. */
 function Delta({ w }: { w: WindowStat }) {
-  if (w.deltaPct === null) return <Pill>no baseline</Pill>;
-  const up = w.deltaPct >= 0;
+  if (w.deltaPct === null) return <Pill dot={false}>no baseline</Pill>;
+  if (w.deltaPct === 0) return <Pill dot={false}>no change</Pill>;
+  const up = w.deltaPct > 0;
   return (
-    <Pill tone={up ? "ok" : "err"}>
-      <span aria-hidden="true">{up ? "↗" : "↘"}</span> {Math.abs(w.deltaPct)}%<span className="sr-only">{up ? " up" : " down"}</span>
+    <Pill dot={false}>
+      <span aria-hidden="true" className={up ? "text-zs-ok" : "text-zs-err-t"}>{up ? "↗" : "↘"}</span>
+      {Math.abs(w.deltaPct)}%<span className="sr-only">{up ? " up" : " down"}</span>
     </Pill>
   );
 }
@@ -43,12 +49,12 @@ function OverviewSkeleton() {
   return (
     <div className="grid gap-4" role="status" aria-live="polite">
       <span className="sr-only">Loading the platform overview…</span>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(240px,100%),1fr))] gap-4">
+      <KpiGrid count={4}>
         {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[132px]" />)}
-      </div>
+      </KpiGrid>
       <div className="flex flex-wrap gap-4">
-        <Skeleton className="h-[420px] min-w-0 flex-[2_1_560px]" />
-        <Skeleton className="h-[420px] min-w-0 flex-[1_1_300px]" />
+        <Skeleton className="h-[420px] min-w-0 flex-[2_1_600px]" />
+        <Skeleton className="h-[420px] min-w-0 flex-[1_1_280px]" />
       </div>
     </div>
   );
@@ -80,67 +86,67 @@ export default function AdminOverviewPage() {
 
 function Overview({ d }: { d: DashboardData }) {
   const kpis = [
-    { label: "Organizations", value: d.counts.organizations, color: "#CB3CFF", w: d.windows.organizations },
-    { label: "Users", value: d.counts.users, color: "#57C7FF", w: d.windows.users },
-    { label: "Scans", value: d.counts.scans, color: "#2FD673", w: d.windows.scans },
-    { label: "Findings", value: d.counts.findings, color: "#F5C542", w: d.windows.findings },
+    { label: "Organizations", value: d.counts.organizations, w: d.windows.organizations },
+    { label: "Users", value: d.counts.users, w: d.windows.users },
+    { label: "Scans", value: d.counts.scans, w: d.windows.scans },
+    { label: "Findings", value: d.counts.findings, w: d.windows.findings },
   ];
   const overall = overallStatus(d.health.status);
 
   const sev = sortBy(d.findingsBySeverity, (r) => r.severity, SEVERITY_ORDER);
   const sevMax = Math.max(0, ...sev.map((r) => r.count));
   const scanSegs = sortBy(Object.entries(d.scansByStatus).map(([name, n]) => ({ name, n })), (r) => r.name, SCAN_ORDER)
-    .map((s) => ({ name: humanize(s.name), n: s.n, color: SCAN_COLORS[s.name] ?? "#AEB4D1" }));
+    .map((s) => ({ name: humanize(s.name), n: s.n, color: SCAN_COLORS[s.name] ?? NEUTRAL_BAR }));
   const scans = sparkSummary(d.series14d.scans);
   const findings = sparkSummary(d.series14d.findings);
 
   return (
     <div className="grid gap-4">
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(240px,100%),1fr))] gap-4">
+      <KpiGrid count={4}>
         {kpis.map((k) => (
-          <Kpi key={k.label} label={k.label} value={formatCount(k.value)} swatch={k.color}
+          <Kpi key={k.label} label={k.label} value={formatCount(k.value)}
             foot={<><Delta w={k.w} /><span>vs prior 7 days</span></>} />
         ))}
-      </div>
+      </KpiGrid>
 
       <div className="flex flex-wrap items-stretch gap-4">
-        <Card highlight labelledBy="h-topo" className="flex-[2_1_560px]">
-          <CardHead id="h-topo" title="Platform topology" sub="Seven monitored services in 3D. Pad colour is the tier; the dot is live health." right={<Src>GET /platform/dashboard · health.checks</Src>} />
+        <Card labelledBy="h-topo" className="hidden flex-[2_1_600px] min-[480px]:block">
+          <CardHead id="h-topo" title="Platform topology" sub="Seven monitored services. The dot on each is its live health." right={<Src>GET /platform/dashboard · health.checks</Src>} />
           <Topology checks={d.health.checks} />
         </Card>
 
-        <Card labelledBy="h-status" className="flex-[1_1_300px]">
+        <Card labelledBy="h-status" className="flex flex-[1_1_280px] flex-col">
           <CardHead id="h-status" title="System status" right={<Pill tone={overall.tone}>{overall.text}</Pill>} />
           <StatusList checks={d.health.checks} />
-          <p className="mt-3 text-[11px] leading-relaxed text-zs-dim">Every service, checked live · {formatRelative(d.generatedAt)}</p>
+          <p className="mt-auto pt-4 text-xs leading-relaxed text-zs-dim">Every service, checked live · {formatRelative(d.generatedAt)}</p>
         </Card>
       </div>
 
       <div className="flex flex-wrap items-stretch gap-4">
-        <Card labelledBy="h-activity" className="flex-[2_1_560px]">
+        <Card labelledBy="h-activity" className="flex flex-[2_1_600px] flex-col">
           <CardHead id="h-activity" title="Platform activity" sub="Scans and findings recorded per day, last 14 days, real rows only. Each series has its own scale." right={<Src>GET /platform/dashboard · series14d</Src>} />
-          <div className="mt-[18px]">
+          <div className="mt-5 flex flex-[3_1_auto] flex-col">
             <p className="mb-2 flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs">
-              <span className="inline-flex items-center gap-2 font-semibold text-zs-text"><i aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-[4px] bg-zs-accent" />Scans per day</span>
-              <span className="font-mono text-[11px] text-zs-dim">peak {formatCount(scans.peak)} · 14-day total {formatCount(scans.total)}</span>
+              <span className="inline-flex items-center gap-2 font-medium text-zs-text"><i aria-hidden="true" className="inline-block h-2 w-2 rounded-sm bg-zs-accent" />Scans per day</span>
+              <span className="font-mono text-xs text-zs-dim">peak {formatCount(scans.peak)} · 14-day total {formatCount(scans.total)}</span>
             </p>
-            <Sparkline id="spark-scans" values={d.series14d.scans} days={d.series14d.days} color="rgb(var(--zs-accent))" label="Scans" />
+            <Sparkline grow values={d.series14d.scans} days={d.series14d.days} color="rgb(var(--zs-accent))" label="Scans" />
           </div>
-          <div className="mt-[18px]">
+          <div className="mt-6 flex flex-[2_1_auto] flex-col">
             <p className="mb-2 flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs">
-              <span className="inline-flex items-center gap-2 font-semibold text-zs-text"><i aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-[4px] bg-zs-info" />Findings per day</span>
-              <span className="font-mono text-[11px] text-zs-dim">peak {formatCount(findings.peak)} · 14-day total {formatCount(findings.total)}</span>
+              <span className="inline-flex items-center gap-2 font-medium text-zs-text"><i aria-hidden="true" className="inline-block h-2 w-2 rounded-sm bg-zs-muted" />Findings per day</span>
+              <span className="font-mono text-xs text-zs-dim">peak {formatCount(findings.peak)} · 14-day total {formatCount(findings.total)}</span>
             </p>
-            <Sparkline id="spark-findings" values={d.series14d.findings} days={d.series14d.days} color="rgb(var(--zs-info))" label="Findings" />
+            <Sparkline grow compact values={d.series14d.findings} days={d.series14d.days} color="rgb(var(--zs-muted))" label="Findings" />
           </div>
         </Card>
 
-        <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
+        <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-4">
           <Card labelledBy="h-sev">
             <CardHead id="h-sev" title="Findings by severity" right={<Src>findingsBySeverity</Src>} />
             {sev.length === 0 ? <div className="mt-4"><EmptyBlock title="No findings recorded yet" /></div> : (
-              <ul className="mt-4 grid gap-3.5">
-                {sev.map((r) => <BarRow key={r.severity} label={humanize(r.severity)} value={r.count} max={sevMax} color={SEVERITY_COLORS[r.severity] ?? "#AEB4D1"} />)}
+              <ul className="mt-4 grid gap-4">
+                {sev.map((r) => <BarRow key={r.severity} label={humanize(r.severity)} value={r.count} max={sevMax} color={SEVERITY_COLORS[r.severity] ?? NEUTRAL_BAR} />)}
               </ul>
             )}
           </Card>
@@ -160,7 +166,7 @@ function Overview({ d }: { d: DashboardData }) {
               {d.recentUsers.map((u) => (
                 <tr key={u.id}>
                   <Td>
-                    <span className="block font-semibold text-zs-text">{u.name}{u.isPlatformAdmin ? <Pill tone="accent" className="ml-2">Platform admin</Pill> : null}</span>
+                    <span className="block font-medium text-zs-text">{u.name}{u.isPlatformAdmin ? <Pill tone="accent" className="ml-2">Platform admin</Pill> : null}</span>
                     <span className="block text-xs text-zs-dim">{u.email}</span>
                   </Td>
                   <Td>{u.organization ?? "—"}</Td>

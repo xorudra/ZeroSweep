@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useState } from "react";
 import { ConfirmPanel } from "./confirm-panel";
 import { formatAge, formatAgeCoarse, formatCount, humanize } from "./format";
-import { Button, Callout, Card, CardHead, Kpi, Mono, PageTitle, Pill, Src, TableWrap, Tabs, Td, Th } from "./primitives";
+import { Button, Callout, Card, CardHead, chipClass, Kpi, KpiGrid, Mono, PageTitle, Pill, RowBox, Src, TabLabel, TableWrap, Tabs, Td, Th } from "./primitives";
 import { EmptyBlock, ForbiddenBlock, Section, Skeleton } from "./states";
 import { workerTone } from "./tones";
 import type { FailedJob, QueueRow, WorkerRow } from "./types";
@@ -64,28 +64,24 @@ export function QueuesWorkersScreen({ initialTab }: { initialTab: QueuesWorkersT
         <Card><ForbiddenBlock /></Card>
       ) : (
         <div className="grid gap-4">
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(240px,100%),1fr))] gap-4">
+          <KpiGrid count={4}>
             <Kpi
               label="Waiting jobs"
-              swatch="#6C5CE7"
               value={haveCounts ? formatCount(sum("waiting")) : dash}
               foot={q ? <span>{unreadable > 0 ? `${unreadable} of ${q.length} queues could not be read` : `Across ${q.length} queues`}</span> : <span>Loading…</span>}
             />
             <Kpi
               label="Active jobs"
-              swatch="#57C7FF"
               value={haveCounts ? formatCount(sum("active")) : dash}
               foot={haveCounts ? <span>{formatCount(sum("delayed"))} delayed</span> : null}
             />
             <Kpi
               label="Failed jobs"
-              swatch="#FF5C7A"
               value={haveCounts ? <span className={failedTotal > 0 ? "text-zs-err-t" : undefined}>{formatCount(failedTotal)}</span> : dash}
               foot={haveCounts ? <span>{failedTotal > 0 ? "Open a queue's failed jobs below" : "None retained"}</span> : null}
             />
             <Kpi
               label="Workers online"
-              swatch="#2FD673"
               value={w ? (w.length === 0 ? dash : `${online} of ${w.length}`) : dash}
               foot={
                 w
@@ -95,7 +91,7 @@ export function QueuesWorkersScreen({ initialTab }: { initialTab: QueuesWorkersT
                   : null
               }
             />
-          </div>
+          </KpiGrid>
 
           <Card padded={false}>
             <div className="px-5 pt-1">
@@ -106,14 +102,7 @@ export function QueuesWorkersScreen({ initialTab }: { initialTab: QueuesWorkersT
                 onChange={setTab}
                 tabs={TABS.map((t) => ({
                   id: t.id,
-                  label: (
-                    <>
-                      {t.label}
-                      <span className="rounded-full bg-zs-line px-2 py-0.5 text-[11px] font-semibold tabular-nums text-zs-muted">
-                        {t.id === "queues" ? (q ? q.length : dash) : (w ? w.length : dash)}
-                      </span>
-                    </>
-                  ),
+                  label: <TabLabel count={t.id === "queues" ? (q ? q.length : dash) : (w ? w.length : dash)}>{t.label}</TabLabel>,
                 }))}
               />
             </div>
@@ -139,7 +128,7 @@ export function QueuesWorkersScreen({ initialTab }: { initialTab: QueuesWorkersT
 // ---------------------------------------------------------------------------
 
 function Num({ n, danger = false }: { n: number; danger?: boolean }) {
-  return <span className={`tabular-nums ${n === 0 ? "text-zs-dim" : danger ? "font-semibold text-zs-err-t" : "text-zs-text"}`}>{formatCount(n)}</span>;
+  return <span className={`tabular-nums ${n === 0 ? "text-zs-dim" : danger ? "font-medium text-zs-err-t" : "text-zs-text"}`}>{formatCount(n)}</span>;
 }
 
 function QueuesPanel({
@@ -182,7 +171,7 @@ function QueuesPanel({
                             <Td colSpan={4}><span className="text-xs font-medium text-zs-warn">Could not be read — no counts available</span></Td>
                             <Td>—</Td>
                             <Td>—</Td>
-                            <Td>—</Td>
+                            <Td />
                           </>
                         ) : (
                           <>
@@ -194,7 +183,7 @@ function QueuesPanel({
                             <Td className="tabular-nums">{q.oldestWaitingAgeMs === null ? "—" : formatAge(q.oldestWaitingAgeMs)}</Td>
                             <Td className="text-right">
                               {q.failed > 0 ? (
-                                <Button aria-expanded={open} aria-controls={open ? "failed-jobs" : undefined} onClick={() => onSelect(open ? null : q.name)}>
+                                <Button variant="ghost" className="px-3" aria-expanded={open} aria-controls={open ? "failed-jobs" : undefined} onClick={() => onSelect(open ? null : q.name)}>
                                   {open ? "Hide failed" : "View failed"}<span className="sr-only"> jobs in {q.name}</span>
                                 </Button>
                               ) : null}
@@ -206,7 +195,7 @@ function QueuesPanel({
                   })}
                 </tbody>
               </TableWrap>
-              <p className="px-5 py-3.5 text-[11px] leading-relaxed text-zs-dim">
+              <p className="px-5 py-4 text-xs leading-relaxed text-zs-dim">
                 Counts are the queue service's own. “Failed” is the number of failed jobs it is still retaining, not a lifetime total.
               </p>
             </>
@@ -270,13 +259,15 @@ function FailedJobsCard({ queue, onClose, onChanged }: { queue: string; onClose:
                         <tr>
                           <Td className="align-top">
                             <Mono className="break-all text-zs-text">{j.id}</Mono>
-                            <span className="mt-0.5 block text-xs text-zs-dim">{j.kind}{j.retryable === false ? " · not operator-retryable" : ""}</span>
+                            <span className="mt-1 block text-xs text-zs-dim">{j.kind}{j.retryable === false ? " · not operator-retryable" : ""}</span>
                           </Td>
                           <Td className="align-top tabular-nums">{j.attemptsMade}</Td>
                           <Td className="align-top"><span className="block max-w-xl break-words text-xs leading-relaxed">{j.failedReason}</span></Td>
                           <Td className="whitespace-nowrap text-right align-top">
                             <span className="inline-flex flex-wrap justify-end gap-2">
                               <Button
+                                variant="ghost"
+                                className="px-3 text-zs-text"
                                 busy={busyId === j.id && confirmId !== j.id}
                                 disabled={j.retryable === false || action.busy}
                                 title={j.retryable === false ? "This job kind cannot be retried from the admin plane." : undefined}
@@ -286,6 +277,7 @@ function FailedJobsCard({ queue, onClose, onChanged }: { queue: string; onClose:
                               </Button>
                               <Button
                                 variant="ghost"
+                                className="px-3"
                                 disabled={action.busy}
                                 aria-expanded={confirmId === j.id}
                                 onClick={() => { action.clear(); setConfirmId(confirmId === j.id ? null : j.id); }}
@@ -298,17 +290,19 @@ function FailedJobsCard({ queue, onClose, onChanged }: { queue: string; onClose:
                         {confirmId === j.id ? (
                           <tr>
                             <Td colSpan={4}>
-                              <ConfirmPanel
-                                key={j.id}
-                                title="Remove this failed job?"
-                                confirmLabel="Remove job"
-                                busy={busyId === j.id}
-                                error={action.error}
-                                onConfirm={() => act(j, "cancel")}
-                                onCancel={() => { action.clear(); setConfirmId(null); }}
-                              >
-                                Removes the job from the queue. It cannot be undone, but the action is audited as QUEUE_JOB_CANCELLED.
-                              </ConfirmPanel>
+                              <RowBox>
+                                <ConfirmPanel
+                                  key={j.id}
+                                  title="Remove this failed job?"
+                                  confirmLabel="Remove job"
+                                  busy={busyId === j.id}
+                                  error={action.error}
+                                  onConfirm={() => act(j, "cancel")}
+                                  onCancel={() => { action.clear(); setConfirmId(null); }}
+                                >
+                                  Removes the job from the queue. It cannot be undone, but the action is audited as QUEUE_JOB_CANCELLED.
+                                </ConfirmPanel>
+                              </RowBox>
                             </Td>
                           </tr>
                         ) : null}
@@ -316,7 +310,7 @@ function FailedJobsCard({ queue, onClose, onChanged }: { queue: string; onClose:
                     ))}
                   </tbody>
                 </TableWrap>
-                <p className="px-5 py-3.5 text-[11px] leading-relaxed text-zs-dim">
+                <p className="px-5 py-4 text-xs leading-relaxed text-zs-dim">
                   Up to 25 failed jobs are listed per queue. Actions are audited as QUEUE_JOB_RETRIED and QUEUE_JOB_CANCELLED.
                 </p>
               </>
@@ -352,8 +346,8 @@ function HeartbeatBar({ ageMs, status }: { ageMs: number; status: WorkerRow["sta
   const pct = Math.min(100, Math.max(2, (ageMs / OFFLINE_LIMIT_MS) * 100));
   const fill = status === "ONLINE" ? "bg-zs-ok" : status === "STALE" ? "bg-zs-warn" : "bg-zs-err";
   return (
-    <div aria-hidden="true" className="relative mt-1.5 h-1.5 w-[132px] rounded-full bg-zs-line">
-      <div className={`h-1.5 rounded-full ${fill}`} style={{ width: `${pct}%` }} />
+    <div aria-hidden="true" className="relative mt-2 h-1.5 w-[132px] rounded-sm bg-zs-line">
+      <div className={`h-1.5 rounded-sm ${fill}`} style={{ width: `${pct}%` }} />
       <span className="absolute -top-0.5 h-2.5 w-px bg-zs-muted" style={{ left: `${(ONLINE_LIMIT_MS / OFFLINE_LIMIT_MS) * 100}%` }} />
     </div>
   );
@@ -388,10 +382,7 @@ function WorkersPanel({ state, onRetry }: { state: LoadState<{ items: WorkerRow[
                     type="button"
                     aria-pressed={filter === k}
                     onClick={() => setFilter(k)}
-                    className={
-                      "inline-flex min-h-[36px] items-center gap-2 rounded-full border px-3.5 text-[13px] transition-colors " +
-                      (filter === k ? "border-zs-accent bg-zs-accent/15 font-semibold text-zs-text" : "border-zs-line bg-zs-inset text-zs-muted hover:bg-zs-hover hover:text-zs-text")
-                    }
+                    className={chipClass(filter === k)}
                   >
                     {k === "ALL" ? "All" : humanize(k)}
                     <span className="tabular-nums text-zs-dim">{counts[k]}</span>
@@ -431,7 +422,7 @@ function WorkersPanel({ state, onRetry }: { state: LoadState<{ items: WorkerRow[
                   </tbody>
                 </TableWrap>
               )}
-              <p className="px-5 py-3.5 text-[11px] leading-relaxed text-zs-dim">
+              <p className="px-5 py-4 text-xs leading-relaxed text-zs-dim">
                 Status is derived from heartbeat age on the server: Online within 35 minutes, Stale within 70, Offline beyond. Workers write their
                 database heartbeat every 30 minutes, and at once when their status or active-job count changes, so an age under 30 minutes is normal.
                 A worker is never shown healthy on its own say-so. The tick on each bar is the 35-minute limit and the bar ends at 70 minutes. Ages

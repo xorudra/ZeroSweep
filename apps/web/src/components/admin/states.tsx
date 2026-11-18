@@ -40,7 +40,7 @@ export function ForbiddenBlock() {
   return (
     <Callout tone="warn" title="The platform admin plane is closed to this account">
       <p>
-        These screens need a <b className="font-semibold text-zs-text">platform administrator</b> account — a deployment-level
+        These screens need a <b className="font-medium text-zs-text">platform administrator</b> account — a deployment-level
         flag set by whoever operates this installation (<span className="font-mono text-[12px]">PRODUCT_PLATFORM_ADMIN_EMAILS</span>). Organization
         roles, OWNER included, do not grant it. Nothing was loaded and nothing was changed.
       </p>
@@ -51,7 +51,7 @@ export function ForbiddenBlock() {
 export function EmptyBlock({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="rounded-lg border border-dashed border-zs-line px-4 py-8 text-center">
-      <p className="text-[13px] font-semibold text-zs-muted">{title}</p>
+      <p className="text-[13px] font-medium text-zs-muted">{title}</p>
       {children ? <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-zs-dim">{children}</p> : null}
     </div>
   );

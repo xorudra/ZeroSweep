@@ -9,7 +9,7 @@ import {
 } from "./commercial-info";
 import { ConfirmPanel } from "./confirm-panel";
 import { formatDate, humanize, shortId } from "./format";
-import { Button, Callout, Card, CardHead, Field, Mono, Pill, Select, Src, TableWrap, Td, TextArea, TextInput, Th } from "./primitives";
+import { Button, Callout, Card, CardHead, Dot, Field, Mono, Pill, Select, Src, TableWrap, Td, TextArea, TextInput, Th } from "./primitives";
 import { EmptyBlock, LoadingBlock, Section, Skeleton } from "./states";
 import type { FeatureRow, PlanEntitlementRow, PlanRow, PlanVersionRow } from "./types";
 import { postJson, useAction, useAdminData } from "./use-admin-data";
@@ -72,7 +72,7 @@ export function PlansPanel({ data }: { data: CommercialData }) {
               <div className="px-5 pb-5"><EmptyBlock title="No plans yet">No plans exist on this deployment. Create the first one with “New plan…”.</EmptyBlock></div>
             ) : (
               <TableWrap label="Plans" minWidth={320}>
-                <thead><tr><Th>Plan</Th><Th>Status</Th><Th>Ver.</Th></tr></thead>
+                <thead><tr><Th>Plan</Th><Th>Status</Th><Th>Version</Th></tr></thead>
                 <tbody>
                   {items.map((p) => {
                     const open = !creating && selected === p.id;
@@ -85,7 +85,7 @@ export function PlansPanel({ data }: { data: CommercialData }) {
                             onClick={() => { setSelected(p.id); setCreating(false); }}
                             className="block min-h-[40px] w-full text-left"
                           >
-                            <span className="block font-semibold text-zs-text">{p.name}</span>
+                            <span className="block font-medium text-zs-text">{p.name}</span>
                             <Mono className="text-zs-dim">{p.code}</Mono>
                           </button>
                         </Td>
@@ -100,47 +100,41 @@ export function PlansPanel({ data }: { data: CommercialData }) {
           </Section>
         </Card>
 
-        <div className="grid min-w-0 flex-[3_1_480px] max-w-full gap-4">
-          {creating ? (
-            <NewPlanForm
-              plans={plans ?? []}
-              defaultMode={productMode}
-              onCancel={() => setCreating(false)}
-              onCreated={(id, message) => { setCreating(false); setSelected(id); setNotice(message); data.reload.plans(); }}
-            />
-          ) : current ? (
-            <PlanDetail
-              key={current.id}
-              plan={current}
-              data={data}
-              signupCode={signupCode}
-              onChanged={(message) => { setNotice(message); data.reload.plans(); }}
-            />
-          ) : (
-            <Card>
-              <EmptyBlock title="No plan selected">
-                {plans && plans.length > 0
-                  ? "Choose a plan from the list to see its quotas, entitlements and operator actions."
-                  : "Plans appear here once one exists. Create the first with “New plan…”."}
-              </EmptyBlock>
-            </Card>
-          )}
-        </div>
+        {creating || current ? (
+          <div className="grid min-w-0 flex-[3_1_480px] max-w-full gap-4">
+            {creating ? (
+              <NewPlanForm
+                plans={plans ?? []}
+                defaultMode={productMode}
+                onCancel={() => setCreating(false)}
+                onCreated={(id, message) => { setCreating(false); setSelected(id); setNotice(message); data.reload.plans(); }}
+              />
+            ) : current ? (
+              <PlanDetail
+                key={current.id}
+                plan={current}
+                data={data}
+                signupCode={signupCode}
+                onChanged={(message) => { setNotice(message); data.reload.plans(); }}
+              />
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       <Card labelledBy="h-how-plans">
         <CardHead title="How plans work" id="h-how-plans" />
-        <ul className="mt-3 grid gap-4 text-[13px] sm:grid-cols-3">
+        <ul className="mt-4 grid gap-4 text-[13px] min-[1100px]:grid-cols-3">
           <li>
-            <b className="block font-semibold text-zs-text">Versions are immutable</b>
+            <b className="block font-medium text-zs-text">Versions are immutable</b>
             <span className="mt-1 block text-xs leading-relaxed text-zs-dim">Saving a change creates the next version. A subscription stays on the version it was created against, so existing customers are not moved.</span>
           </li>
           <li>
-            <b className="block font-semibold text-zs-text">Status controls the catalog</b>
+            <b className="block font-medium text-zs-text">Status controls the catalog</b>
             <span className="mt-1 block text-xs leading-relaxed text-zs-dim">Only ACTIVE plans are listed to tenants and used for signup. Draft, deprecated and retired plans are hidden, and subscriptions already on them keep working.</span>
           </li>
           <li>
-            <b className="block font-semibold text-zs-text">Signup needs its default plan</b>
+            <b className="block font-medium text-zs-text">Signup needs its default plan</b>
             <span className="mt-1 block text-xs leading-relaxed text-zs-dim">
               {signupCode
                 ? <>On this deployment ({modeLabel(productMode)} mode) new signups get <Mono>{signupCode}</Mono>. While that plan is not ACTIVE, signup stops.</>
@@ -179,13 +173,13 @@ function PlanDetail({
           sub={<><Mono>{plan.code}</Mono> · id <Mono title={plan.id}>{shortId(plan.id)}…</Mono></>}
           right={<Src>GET /platform/plans</Src>}
         />
-        <div className="mt-3.5 flex flex-wrap gap-1.5">
+        <div className="mt-4 flex flex-wrap gap-2">
           <Pill tone={planStatusTone(plan.status)}>{humanize(plan.status)}</Pill>
           <Pill>{modeLabel(plan.productMode)}</Pill>
           {v ? <Pill>v{v.version}</Pill> : null}
         </div>
         {plan.description ? <p className="mt-3 text-[13px] leading-relaxed text-zs-muted">{plan.description}</p> : null}
-        <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-5 gap-y-2.5 text-[13px]">
+        <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-5 gap-y-3 text-[13px]">
           <Def label="Current version">{v ? <Mono>{`v${v.version}${v.createdAt ? ` · since ${formatDate(v.createdAt)}` : ""}`}</Mono> : "No version"}</Def>
           <Def label="Features switched on">
             {onCount !== null && ents ? <Mono>{`${onCount} of ${ents.length}`}</Mono> : <span className="text-zs-dim">Not returned by this API</span>}
@@ -241,11 +235,13 @@ function PlanDetail({
           ) : (
             <ul aria-label={`Entitlements of ${plan.code}`} className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-x-4 gap-y-2 text-[13px]">
               {[...ents].sort((a, b) => Number(b.enabled) - Number(a.enabled) || a.featureKey.localeCompare(b.featureKey)).map((e) => (
-                <li key={e.featureKey} className={e.enabled ? "text-zs-text" : "text-zs-dim"}>
-                  <span aria-hidden="true">{e.enabled ? "✓" : "–"}</span>{" "}
-                  {featureLabel(e.featureKey)}
-                  <span className="sr-only">{e.enabled ? " — on" : " — off"}</span>
-                  {e.limit !== null && e.limit !== undefined ? <span className="text-zs-dim"> · limit {e.limit}</span> : null}
+                <li key={e.featureKey} className={"flex items-start gap-3 " + (e.enabled ? "text-zs-text" : "text-zs-dim")}>
+                  <Dot tone={e.enabled ? "ok" : "neutral"} className="mt-1.5" />
+                  <span>
+                    {featureLabel(e.featureKey)}
+                    <span className="sr-only">{e.enabled ? " — on" : " — off"}</span>
+                    {e.limit !== null && e.limit !== undefined ? <span className="text-zs-dim"> · limit {e.limit}</span> : null}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -490,7 +486,7 @@ function VersionEditor({
   return (
     <form onSubmit={(e) => { e.preventDefault(); void save(); }} aria-label={`New version of ${plan.code}`} className="grid gap-4 rounded-lg border border-zs-ctl bg-zs-inset p-4">
       <div>
-        <p className="text-[13px] font-semibold text-zs-text">New version of {plan.code}</p>
+        <p className="text-[13px] font-medium text-zs-text">New version of {plan.code}</p>
         <p className="mt-1 text-xs leading-relaxed text-zs-dim">
           Versions are immutable: this saves everything below as version {nextVersion}. Subscriptions keep the version they were created against.
         </p>
@@ -500,10 +496,10 @@ function VersionEditor({
       ) : null}
 
       <fieldset className="grid gap-2">
-        <legend className="mb-1 text-xs font-semibold text-zs-muted">Entitlements <span className="font-normal text-zs-dim">— tick the features this version switches on</span></legend>
+        <legend className="mb-1 text-xs font-medium text-zs-muted">Entitlements <span className="font-normal text-zs-dim">— tick the features this version switches on</span></legend>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-x-4 gap-y-1">
           {features.map((f) => (
-            <label key={f.key} className="flex min-h-[36px] items-start gap-2.5 py-1.5 text-[13px] text-zs-text">
+            <label key={f.key} className="flex min-h-[36px] items-start gap-3 py-2 text-[13px] text-zs-text">
               <input
                 type="checkbox"
                 checked={on[f.key] ?? false}
@@ -512,7 +508,7 @@ function VersionEditor({
               />
               <span>
                 {f.displayName}
-                {f.productDependency ? <span className="block text-[11px] text-zs-dim">needs {nameOf(f.productDependency)}</span> : null}
+                {f.productDependency ? <span className="block text-xs text-zs-dim">needs {nameOf(f.productDependency)}</span> : null}
               </span>
             </label>
           ))}
@@ -520,12 +516,12 @@ function VersionEditor({
       </fieldset>
 
       <fieldset className="grid gap-2">
-        <legend className="mb-1 text-xs font-semibold text-zs-muted">Quotas <span className="font-normal text-zs-dim">— “Not set” leaves the dimension out of this version</span></legend>
+        <legend className="mb-1 text-xs font-medium text-zs-muted">Quotas <span className="font-normal text-zs-dim">— “Not set” leaves the dimension out of this version</span></legend>
         {QUOTA_DIMENSIONS.map((d) => (
           <div key={d} className="flex flex-wrap items-start gap-x-3 gap-y-1">
             <div className="min-w-[170px] flex-[1_1_170px] max-w-full pt-2.5">
               <Mono className="text-zs-text">{d}</Mono>
-              <span className="block text-[11px] text-zs-dim">{ENFORCED_QUOTAS.has(d) ? "checked at scan start" : "not checked by the API"}{d === "STORAGE_BYTES" ? " · bytes" : ""}</span>
+              <span className="block text-xs text-zs-dim">{ENFORCED_QUOTAS.has(d) ? "checked at scan start" : "not checked by the API"}{d === "STORAGE_BYTES" ? " · bytes" : ""}</span>
             </div>
             <Select
               aria-label={`${d}: how the limit is set`}
@@ -548,7 +544,7 @@ function VersionEditor({
                   className="font-mono"
                   autoComplete="off"
                 />
-                {parsed.errors[d] ? <p role="alert" className="mt-1 text-[11px] text-zs-err-t">{parsed.errors[d]}</p> : null}
+                {parsed.errors[d] ? <p role="alert" className="mt-1 text-xs text-zs-err-t">{parsed.errors[d]}</p> : null}
               </div>
             ) : null}
           </div>

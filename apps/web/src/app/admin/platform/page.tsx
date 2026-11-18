@@ -74,7 +74,7 @@ function OverviewSkeleton() {
     <div className="grid gap-4" role="status" aria-live="polite">
       <span className="sr-only">Loading platform operations…</span>
       <div className="flex flex-wrap gap-4">
-        {[0, 1, 2].map((i) => <Skeleton key={i} className="h-[280px] min-w-0 flex-[1_1_300px]" />)}
+        {[0, 1, 2].map((i) => <Skeleton key={i} className="h-[280px] min-w-0 flex-[1_1_280px]" />)}
       </div>
       <Skeleton className="h-[420px]" />
     </div>
@@ -90,10 +90,10 @@ function OverviewRows({ o, onChanged }: { o: PlatformOverview; onChanged: () => 
   return (
     <>
       <div className="flex flex-wrap items-stretch gap-4">
-        <Card labelledBy="h-status" className="flex-[1_1_300px]">
+        <Card labelledBy="h-status" className="flex-[1_1_280px]">
           <CardHead id="h-status" title="Platform status" right={<Pill tone={overall.tone}>{overall.text}</Pill>} />
           <StatusList checks={o.checks} />
-          <p className="mt-3 text-[11px] leading-relaxed text-zs-dim">
+          <p className="mt-3 text-xs leading-relaxed text-zs-dim">
             “Not configured” means the check is skipped on this installation. It does not mean the service passed.
           </p>
         </Card>
@@ -122,23 +122,23 @@ function ReleaseCard({ release }: { release: PlatformOverview["release"] }) {
   // Only compare when both sides name a commit; a recorded short SHA matches a longer one it prefixes.
   const differs = rec !== null && running !== "unknown" && recorded !== "" && !running.startsWith(recorded) && !recorded.startsWith(running);
   return (
-    <Card labelledBy="h-release" className="flex-[1_1_300px]">
+    <Card labelledBy="h-release" className="flex-[1_1_280px]">
       <CardHead id="h-release" title="Release" right={<Pill tone="info">{release.environment}</Pill>} />
-      <dl className="mt-3.5 grid gap-2.5 text-[13px]">
+      <dl className="mt-4 grid gap-3 text-[13px]">
         <DefRow label="Version"><Mono>{release.version}</Mono></DefRow>
         <DefRow label="Commit"><Mono title={release.commit}>{shortCommit(release.commit)}</Mono></DefRow>
       </dl>
       {release.version === "dev" || release.commit === "unknown" ? (
-        <p className="mt-2.5 text-[11px] leading-relaxed text-zs-dim">
+        <p className="mt-3 text-xs leading-relaxed text-zs-dim">
           This build did not set {[release.version === "dev" ? "RELEASE_VERSION" : null, release.commit === "unknown" ? "GIT_COMMIT" : null].filter(Boolean).join(" or ")},
           so it does not say what is running.
         </p>
       ) : null}
-      <div className="mt-4 border-t border-zs-line2 pt-3.5">
-        <p className="text-xs font-semibold text-zs-muted">Last recorded deployment</p>
+      <div className="mt-4 border-t border-zs-line2 pt-4">
+        <p className="text-xs font-medium text-zs-muted">Last recorded deployment</p>
         {rec ? (
           <>
-            <p className="mt-1.5 flex flex-wrap items-center gap-2 text-[13px] text-zs-text">
+            <p className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-zs-text">
               <Mono>{rec.version}</Mono>
               <Mono className="text-zs-dim">{shortCommit(rec.commit)}</Mono>
               <Pill tone={runStatusTone(rec.status)}>{humanize(rec.status)}</Pill>
@@ -147,13 +147,13 @@ function ReleaseCard({ release }: { release: PlatformOverview["release"] }) {
               <When value={rec.startedAt} />{rec.migrationVersion ? ` · migration ${rec.migrationVersion}` : ""}
             </p>
             {differs ? (
-              <Callout tone="warn" className="mt-2.5">
+              <Callout tone="warn" className="mt-3">
                 The recorded deployment does not match the commit this server is running. Deployments are recorded by operators, so the record may simply be out of date.
               </Callout>
             ) : null}
           </>
         ) : (
-          <p className="mt-1.5 text-xs text-zs-dim">No deployment has been recorded yet.</p>
+          <p className="mt-2 text-xs text-zs-dim">No deployment has been recorded yet.</p>
         )}
       </div>
     </Card>
@@ -168,21 +168,21 @@ function ConfigCard({ config }: { config: PlatformOverview["productionConfig"] }
     : evaluated ? <Pill tone="ok">valid</Pill>
     : <Pill>not evaluated</Pill>;
   return (
-    <Card labelledBy="h-config" className="flex-[1_1_300px]">
+    <Card labelledBy="h-config" className="flex-[1_1_280px]">
       <CardHead id="h-config" title="Production configuration" right={pill} />
-      <p className="mt-3.5 flex items-baseline justify-between gap-3 text-[13px]">
+      <p className="mt-4 flex items-baseline justify-between gap-3 text-[13px]">
         <span className="text-zs-dim">Mode</span><Mono className="text-zs-text">{config.mode}</Mono>
       </p>
       {total > 0 ? (
         <ul className="mt-3 grid gap-2">
           {config.violations.map((v, i) => (
-            <li key={`${v.group}-${v.rule}-${i}`} className="rounded-lg border border-zs-err/40 bg-zs-err/10 px-3 py-2 text-xs">
+            <li key={`${v.group}-${v.rule}-${i}`} className="rounded-lg border border-zs-err/35 bg-zs-inset px-3 py-2 text-xs">
               <Mono className="text-zs-err-t">{v.group ? `${v.group} · ` : ""}{v.rule ?? "rule"}</Mono>
-              {v.message ? <span className="mt-0.5 block text-zs-muted">{v.message}</span> : null}
+              {v.message ? <span className="mt-1 block text-zs-muted">{v.message}</span> : null}
             </li>
           ))}
           {config.legacyViolations.map((v) => (
-            <li key={v} className="rounded-lg border border-zs-err/40 bg-zs-err/10 px-3 py-2 text-xs text-zs-muted">{v}</li>
+            <li key={v} className="rounded-lg border border-zs-err/35 bg-zs-inset px-3 py-2 text-xs text-zs-muted">{v}</li>
           ))}
         </ul>
       ) : evaluated ? (
@@ -193,7 +193,7 @@ function ConfigCard({ config }: { config: PlatformOverview["productionConfig"] }
           That is not a statement that this configuration would pass.
         </p>
       )}
-      <p className="mt-3 text-[11px] leading-relaxed text-zs-dim">Rule names only — secret values are never returned.</p>
+      <p className="mt-3 text-xs leading-relaxed text-zs-dim">Rule names only — secret values are never returned.</p>
     </Card>
   );
 }
@@ -217,18 +217,18 @@ function InfrastructureRow({ o }: { o: PlatformOverview }) {
   const ages = readable.map((q) => q.oldestWaitingAgeMs).filter((a): a is number => a !== null);
   return (
     <div className="flex flex-wrap items-stretch gap-4">
-      <Card labelledBy="h-storage" className="flex-[1_1_300px]">
+      <Card labelledBy="h-storage" className="flex-[1_1_280px]">
         <CardHead id="h-storage" title="Storage & backups" right={<TextLink href="/admin/platform/backups">Open backups →</TextLink>} />
-        <dl className="mt-3.5 grid gap-2.5 text-[13px]">
+        <dl className="mt-4 grid gap-3 text-[13px]">
           <DefRow label="Object storage"><Pill tone={storage.tone}>{storage.label}</Pill></DefRow>
           <DefRow label="Endpoint"><Mono>{o.storage.endpoint}</Mono></DefRow>
         </dl>
-        <p className="mt-2.5 text-xs leading-relaxed text-zs-dim">{o.storage.note}</p>
-        <div className="mt-4 border-t border-zs-line2 pt-3.5">
-          <p className="text-xs font-semibold text-zs-muted">Latest backup</p>
+        <p className="mt-3 text-xs leading-relaxed text-zs-dim">{o.storage.note}</p>
+        <div className="mt-4 border-t border-zs-line2 pt-4">
+          <p className="text-xs font-medium text-zs-muted">Latest backup</p>
           {backup ? (
             <>
-              <p className="mt-1.5 flex flex-wrap items-center gap-2 text-[13px] text-zs-text">
+              <p className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-zs-text">
                 {humanize(backup.kind)}
                 <Pill tone={runStatusTone(backup.status)}>{humanize(backup.status)}</Pill>
                 <Pill tone={backup.encrypted ? "ok" : "err"}>{backup.encrypted ? "Encrypted" : "Not encrypted"}</Pill>
@@ -236,12 +236,12 @@ function InfrastructureRow({ o }: { o: PlatformOverview }) {
               <p className="mt-1 text-xs text-zs-dim"><When value={backup.startedAt} /></p>
             </>
           ) : (
-            <p className="mt-1.5 text-xs font-medium text-zs-warn">No backup has been recorded yet.</p>
+            <p className="mt-2 text-xs font-medium text-zs-warn">No backup has been recorded yet.</p>
           )}
         </div>
       </Card>
 
-      <Card labelledBy="h-backlog" className="flex-[1_1_300px]">
+      <Card labelledBy="h-backlog" className="flex-[1_1_280px]">
         <CardHead id="h-backlog" title="Queue backlog" right={<TextLink href="/admin/platform/queues">Open queues →</TextLink>} />
         {noBacklogData ? (
           <div className="mt-4">
@@ -259,9 +259,9 @@ function InfrastructureRow({ o }: { o: PlatformOverview }) {
                 { label: "Active", value: active, tone: "text-zs-text" },
                 { label: "Failed", value: failed, tone: failed > 0 ? "text-zs-err-t" : "text-zs-text" },
               ].map((s) => (
-                <div key={s.label} className="rounded-lg border border-zs-line2 bg-zs-inset px-3 py-3">
-                  <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-zs-dim">{s.label}</dt>
-                  <dd className={`mt-1.5 text-2xl font-semibold tabular-nums ${s.tone}`}>{formatCount(s.value)}</dd>
+                <div key={s.label} className="rounded-lg border border-zs-line2 bg-zs-inset p-3">
+                  <dt className="text-xs text-zs-dim">{s.label}</dt>
+                  <dd className={`mt-2 text-2xl font-medium tabular-nums ${s.tone}`}>{formatCount(s.value)}</dd>
                 </div>
               ))}
             </dl>

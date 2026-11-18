@@ -6,7 +6,7 @@ import { formatCount, formatDate, humanize, shortId } from "./format";
 import {
   LIFECYCLE_STATES, LIFECYCLE_TRANSITIONS, MOVE_NOTES, REACTIVATABLE, isLifecycleState, lifecycleTone,
 } from "./lifecycle";
-import { Button, Callout, Card, CardHead, Kpi, Mono, PageTitle, Pill, Src, TableWrap, Td, TextInput, Th } from "./primitives";
+import { Button, Callout, Card, CardHead, chipClass, Kpi, KpiGrid, Mono, PageTitle, Pill, Src, TableWrap, Td, TextInput, Th } from "./primitives";
 import { EmptyBlock, Section, Skeleton } from "./states";
 import type { OrgDetail, OrgRow } from "./types";
 import { postJson, useAction, useAdminData } from "./use-admin-data";
@@ -64,15 +64,15 @@ export function OrganizationsScreen() {
         actions={<Button onClick={list.reload} disabled={list.state.status === "loading"}>Refresh</Button>}
       />
       <div className="grid gap-4">
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(240px,100%),1fr))] gap-4">
-          <Kpi label="Organizations" swatch="#CB3CFF" value={items ? formatCount(stats.total) : dash}
+        <KpiGrid count={4}>
+          <Kpi label="Organizations" value={items ? formatCount(stats.total) : dash}
             foot={items && items.length >= LIST_CAP ? <span>The {LIST_CAP} most recent</span> : null} />
-          <Kpi label="Active" swatch="#2FD673" value={items ? formatCount(stats.active) : dash} />
-          <Kpi label="Not active" swatch="#F5C542" value={items ? formatCount(notActive) : dash}
+          <Kpi label="Active" value={items ? formatCount(stats.active) : dash} />
+          <Kpi label="Not active" value={items ? formatCount(notActive) : dash}
             foot={items ? <span>{stats.suspended} suspended · {stats.cancelling} cancelling · {stats.retention} in retention</span> : null} />
-          <Kpi label="Legal hold" swatch="#6C5CE7" value={items ? formatCount(stats.hold) : dash}
+          <Kpi label="Legal hold" value={items ? formatCount(stats.hold) : dash}
             foot={items ? <span>Deletion is blocked until a hold is released</span> : null} />
-        </div>
+        </KpiGrid>
 
         <div className="flex flex-wrap items-start gap-4">
           <Card padded={false} labelledBy="h-orgs" className="flex-[3_1_560px] max-w-full">
@@ -80,6 +80,7 @@ export function OrganizationsScreen() {
               className="p-5 pb-4"
               id="h-orgs"
               title="Organizations"
+              sub={selected ? undefined : "Select a row to see its lifecycle and the actions available."}
               right={<Src>GET /platform/organizations</Src>}
             />
             <div className="flex flex-wrap items-center gap-3 px-5 pb-4">
@@ -90,10 +91,7 @@ export function OrganizationsScreen() {
                     type="button"
                     aria-pressed={filter === f.key}
                     onClick={() => setFilter(f.key)}
-                    className={
-                      "inline-flex min-h-[36px] items-center gap-2 rounded-full border px-3.5 text-[13px] transition-colors " +
-                      (filter === f.key ? "border-zs-accent bg-zs-accent/15 font-semibold text-zs-text" : "border-zs-line bg-zs-inset text-zs-muted hover:bg-zs-hover hover:text-zs-text")
-                    }
+                    className={chipClass(filter === f.key)}
                   >
                     {f.label}
                     {items ? <span className="tabular-nums text-zs-dim">{items.filter(f.test).length}</span> : null}
@@ -125,8 +123,8 @@ export function OrganizationsScreen() {
                   return <div className="px-5 pb-5"><EmptyBlock title="No organization matches">Clear the search or choose another filter.</EmptyBlock></div>;
                 }
                 return (
-                  <TableWrap label="Organizations" minWidth={640}>
-                    <thead><tr><Th>Organization</Th><Th>Lifecycle</Th><Th>Plan</Th><Th>Created</Th></tr></thead>
+                  <TableWrap label="Organizations" minWidth={selected ? 480 : 640}>
+                    <thead><tr><Th>Organization</Th><Th>Lifecycle</Th><Th>Plan</Th>{selected ? null : <Th>Created</Th>}</tr></thead>
                     <tbody>
                       {shown.map((o) => {
                         const open = selected === o.id;
@@ -139,19 +137,19 @@ export function OrganizationsScreen() {
                                 onClick={() => setSelected(open ? null : o.id)}
                                 className="block min-h-[40px] w-full text-left"
                               >
-                                <span className="block font-semibold text-zs-text">{o.name}</span>
+                                <span className="block font-medium text-zs-text">{o.name}</span>
                                 <Mono className="text-zs-dim">{o.slug}</Mono>
                               </button>
                             </Td>
                             <Td>
-                              <span className="flex flex-wrap gap-1.5">
+                              <span className="flex flex-wrap gap-2">
                                 <Pill tone={lifecycleTone(o.lifecycleStatus)}>{humanize(o.lifecycleStatus)}</Pill>
                                 {o.legalHold ? <Pill tone="warn">Legal hold</Pill> : null}
                                 {o.isDemo ? <Pill>Demo</Pill> : null}
                               </span>
                             </Td>
-                            <Td>{o.plan ? <><Mono className="text-zs-text">{o.plan.code ?? "—"}</Mono><span className="block text-xs text-zs-dim">{humanize(o.plan.status)}</span></> : "No subscription"}</Td>
-                            <Td>{formatDate(o.createdAt)}</Td>
+                            <Td className="whitespace-nowrap">{o.plan ? <><span className="block text-zs-text" title={o.plan.code ?? undefined}>{humanize(o.plan.code)}</span><span className="block text-xs text-zs-dim">{humanize(o.plan.status)}</span></> : "No subscription"}</Td>
+                            {selected ? null : <Td className="whitespace-nowrap">{formatDate(o.createdAt)}</Td>}
                           </tr>
                         );
                       })}
@@ -162,13 +160,7 @@ export function OrganizationsScreen() {
             </Section>
           </Card>
 
-          {selected ? (
-            <OrganizationDetail key={selected} id={selected} onClose={() => setSelected(null)} onChanged={list.reload} />
-          ) : (
-            <Card className="flex-[2_1_360px] max-w-full">
-              <EmptyBlock title="Select an organization">Choose one from the list to see its lifecycle and the actions available.</EmptyBlock>
-            </Card>
-          )}
+          {selected ? <OrganizationDetail key={selected} id={selected} onClose={() => setSelected(null)} onChanged={list.reload} /> : null}
         </div>
       </div>
     </div>
@@ -219,13 +211,13 @@ function DetailBody({ o, onClose, reload }: { o: OrgDetail; onClose: () => void;
         sub={<><Mono>{o.slug}</Mono> · id <Mono title={o.id}>{shortId(o.id)}…</Mono></>}
         right={<><Src>GET /platform/organizations/:id</Src><Button variant="ghost" onClick={onClose}>Close</Button></>}
       />
-      <div className="mt-3.5 flex flex-wrap gap-1.5">
+      <div className="mt-4 flex flex-wrap gap-2">
         <Pill tone={lifecycleTone(life)}>{humanize(life)}</Pill>
         {o.legalHold ? <Pill tone="warn">Legal hold</Pill> : null}
         {o.isDemo ? <Pill>Demo</Pill> : null}
       </div>
 
-      <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-5 gap-y-2.5 text-[13px]">
+      <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-5 gap-y-3 text-[13px]">
         <dt className="text-zs-dim">Account status</dt><dd className="text-right text-zs-text">{humanize(o.status)}</dd>
         <dt className="text-zs-dim">Plan</dt>
         <dd className="text-right text-zs-text">{o.plan ? <Mono>{`${o.plan.code ?? "—"} · ${o.plan.status}`}</Mono> : "—"}</dd>
@@ -244,9 +236,9 @@ function DetailBody({ o, onClose, reload }: { o: OrgDetail; onClose: () => void;
       </dl>
 
       <div className="mt-5 border-t border-zs-line2 pt-4">
-        <h3 className="text-[13px] font-semibold text-zs-text">Lifecycle</h3>
+        <h3 className="text-[13px] font-medium text-zs-text">Lifecycle</h3>
         <p className="mt-1 text-xs text-zs-dim">The current state is filled. Outlined states are the ones this organization can move to.</p>
-        <ol aria-label="Lifecycle states" className="mt-3 flex flex-wrap gap-1.5">
+        <ol aria-label="Lifecycle states" className="mt-3 flex flex-wrap gap-2">
           {LIFECYCLE_STATES.map((s) => {
             const current = s === life;
             const next = moves.includes(s);
@@ -254,7 +246,7 @@ function DetailBody({ o, onClose, reload }: { o: OrgDetail; onClose: () => void;
               <li
                 key={s}
                 className={
-                  "rounded-full border px-2.5 py-1 text-[11px] font-semibold " +
+                  "rounded-md border px-3 py-1 text-xs font-medium " +
                   (current ? "border-zs-accent bg-zs-accent text-zs-on-accent" : next ? "border-zs-ctl text-zs-text" : "border-zs-line2 text-zs-dim")
                 }
               >
@@ -268,7 +260,7 @@ function DetailBody({ o, onClose, reload }: { o: OrgDetail; onClose: () => void;
           <ul aria-label="Moves from the current state" className="mt-3 grid gap-2 text-xs text-zs-muted">
             {moves.map((to) => (
               <li key={to}>
-                <b className="font-semibold text-zs-text">→ {humanize(to)}</b>
+                <b className="font-medium text-zs-text">→ {humanize(to)}</b>
                 <span className="block text-zs-dim">{MOVE_NOTES[`${life}>${to}`] ?? ""}</span>
               </li>
             ))}
@@ -279,7 +271,7 @@ function DetailBody({ o, onClose, reload }: { o: OrgDetail; onClose: () => void;
       </div>
 
       <div className="mt-5 border-t border-zs-line2 pt-4">
-        <h3 className="text-[13px] font-semibold text-zs-text">Operator actions</h3>
+        <h3 className="text-[13px] font-medium text-zs-text">Operator actions</h3>
         <p className="mt-1 text-xs text-zs-dim">Platform administrators only. Every action is audited.</p>
         {action.notice ? <Callout tone="ok" className="mt-3">{action.notice}</Callout> : null}
         {action.error && pending === null ? <Callout tone="err" className="mt-3">{action.error}</Callout> : null}

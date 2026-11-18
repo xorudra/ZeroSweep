@@ -2,13 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import "./admin.css";
 
 /**
- * Admin section shell — the dark "Dashdark" surface the product owner
- * selected (deep-navy panels, hairline borders, magenta accent). The main
- * console keeps its own light skin; the admin plane is visually distinct on
+ * Admin section shell. The main console keeps its own light skin; the admin
+ * plane is a graphite surface with one teal accent, visually distinct on
  * purpose: you should always know when you are operating the platform
  * rather than using it. Tokens and the 3D topology live in ./admin.css.
  *
@@ -27,25 +26,29 @@ const SCREENS: Array<{ href: string; label: string; match: (path: string) => boo
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const path = usePathname() ?? "";
+  const active = useRef<HTMLAnchorElement | null>(null);
+  // On a phone the sections sit in one scrolling row: keep the current one in view.
+  useEffect(() => {
+    active.current?.scrollIntoView?.({ inline: "center", block: "nearest" });
+  }, [path]);
   return (
-    <div className="zs-admin min-h-full px-4 py-5 md:px-7 md:py-7">
-      <div className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-zs-accent-t">
-          <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full bg-zs-accent" /> Admin
-        </span>
-        <nav aria-label="Admin sections" className="flex min-w-0 flex-1 flex-wrap gap-2">
+    <div className="zs-admin min-h-full px-4 py-5 md:px-8 md:py-8">
+      <div className="mb-8 flex flex-col gap-3 md:flex-row md:items-center md:gap-4">
+        <span className="text-xs font-medium text-zs-accent-t">Admin</span>
+        <nav aria-label="Admin sections" className="-mx-1 flex min-w-0 flex-1 gap-1 overflow-x-auto px-1 [scrollbar-width:none] md:flex-wrap md:overflow-visible [&::-webkit-scrollbar]:hidden">
           {SCREENS.map((s) => {
-            const active = s.match(path);
+            const isActive = s.match(path);
             return (
               <Link
                 key={s.href}
                 href={s.href}
-                aria-current={active ? "page" : undefined}
+                ref={isActive ? active : undefined}
+                aria-current={isActive ? "page" : undefined}
                 className={
-                  "inline-flex min-h-[36px] items-center rounded-full px-3.5 text-[13px] transition-colors " +
-                  (active
-                    ? "bg-zs-accent font-semibold text-zs-on-accent"
-                    : "border border-zs-line bg-zs-inset text-zs-muted hover:bg-zs-hover hover:text-zs-text")
+                  "inline-flex min-h-[36px] flex-none items-center whitespace-nowrap rounded-lg border px-3 text-[13px] transition-colors " +
+                  (isActive
+                    ? "border-zs-line bg-zs-inset font-medium text-zs-text"
+                    : "border-transparent text-zs-muted hover:bg-zs-hover hover:text-zs-text")
                 }
               >
                 {s.label}

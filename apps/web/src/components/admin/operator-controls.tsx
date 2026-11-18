@@ -143,7 +143,7 @@ export function OperatorControls({ control, onChanged }: { control: ControlState
           );
         })}
       </ul>
-      <p className="mt-3 text-[11px] leading-relaxed text-zs-dim">
+      <p className="mt-3 text-xs leading-relaxed text-zs-dim">
         Turning a control on asks you to type its name; turning it off is one click. Both are audited.
       </p>
     </Card>
@@ -170,11 +170,11 @@ function ControlRow({
     <li className="border-b border-zs-line2 py-4 last:border-b-0 last:pb-0">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
         <div className="min-w-0 flex-1 basis-[260px]">
-          <p className="flex flex-wrap items-center gap-2 text-[13px] font-semibold text-zs-text">
+          <p className="flex flex-wrap items-center gap-2 text-[13px] font-medium text-zs-text">
             {title}<Src>{code}</Src><Pill tone={enforcement.tone}>{enforcement.text}</Pill>
           </p>
           <p className="mt-1 max-w-2xl text-xs leading-relaxed text-zs-dim">{effect}</p>
-          {meta ? <p className="mt-1.5 text-xs text-zs-muted">{meta}</p> : null}
+          {meta ? <p className="mt-2 text-xs text-zs-muted">{meta}</p> : null}
           {caution ? <p className="mt-1 text-xs font-medium text-zs-warn">{caution}</p> : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">

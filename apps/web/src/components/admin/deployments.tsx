@@ -62,7 +62,7 @@ export function DeploymentsCard({
                   <tr key={d.id}>
                     <Td>
                       <Mono className="text-zs-text">{d.version}</Mono>
-                      {d.notes ? <span className="mt-0.5 block max-w-xs text-xs text-zs-dim">{d.notes}</span> : null}
+                      {d.notes ? <span className="mt-1 block max-w-xs text-xs text-zs-dim">{d.notes}</span> : null}
                     </Td>
                     <Td><Mono title={d.commit}>{shortCommit(d.commit)}</Mono></Td>
                     <Td>{d.environment}</Td>
@@ -129,7 +129,7 @@ function RecordDeploymentForm({
       <Field label="Notes" hint="Optional">
         <TextArea value={f.notes} onChange={(e) => setF((p) => ({ ...p, notes: e.target.value }))} rows={2} maxLength={500} />
       </Field>
-      <label className="flex min-h-[40px] items-center gap-2.5 text-[13px] text-zs-muted">
+      <label className="flex min-h-[40px] items-center gap-3 text-[13px] text-zs-muted">
         <input
           type="checkbox"
           checked={f.rollback}

@@ -1,71 +1,49 @@
 /*
- * Admin plane skin ("Dashdark"): deep-navy panels, hairline borders, one
- * magenta accent, cyan for secondary data. The console keeps its light
- * framed-sheet skin; this surface is dark ON PURPOSE so an operator always
- * knows they are inside the platform plane.
+ * Admin plane skin: graphite surfaces, hairline borders, one teal accent.
+ * The console keeps its light framed-sheet skin; this surface is dark ON
+ * PURPOSE so an operator always knows they are inside the platform plane.
+ *
+ * Surfaces and text are neutral, so colour stays on data (status, series).
+ * The accent is the console's own teal (#1b6c80) lightened to read on dark.
  *
  * Tokens are RGB triplets so Tailwind can apply opacity to them
  * (bg-zs-ok/15, border-zs-accent/40); tailwind.config.ts maps them to the
  * `zs-*` colour names. Everything is scoped to .zs-admin.
  */
 .zs-admin {
-  --zs-bg: 10 15 39;
-  --zs-panel: 19 26 56;
-  --zs-inset: 13 21 47;
-  --zs-hover: 23 31 66;
-  --zs-line: 35 46 87;
-  --zs-line2: 27 36 71;
-  --zs-ctl-line: 95 108 163;
-  --zs-text: 255 255 255;
-  --zs-muted: 174 180 209;
-  --zs-dim: 143 153 196;
-  --zs-chip-t: 201 207 234;
-  --zs-accent: 203 60 255;
-  --zs-accent-h: 214 96 255;
-  --zs-accent-t: 233 184 255;
-  --zs-on-accent: 10 15 39;
-  --zs-ok: 47 214 115;
-  --zs-warn: 245 197 66;
-  --zs-err: 255 92 122;
-  --zs-err-t: 255 138 160;
-  --zs-info: 87 199 255;
-  --zs-violet: 108 92 231;
-  /* topology pad tiers */
-  --zs-c-edge: 87 199 255;
-  --zs-c-app: 203 60 255;
-  --zs-c-data: 108 92 231;
-  --zs-c-warn: 245 197 66;
-  --zs-c-err: 255 92 122;
-  --zs-c-idle: 143 153 196;
-  --zs-grid: 174 180 209;
+  /* surfaces: page, card, raised (inputs, active row), hover */
+  --zs-deep: 15 15 16;
+  --zs-bg: 20 20 21;
+  --zs-panel: 25 25 27;
+  --zs-inset: 35 35 37;
+  --zs-hover: 43 43 46;
+  /* hairlines: card edges and row separators; control borders keep 3:1 against the raised surface */
+  --zs-line: 42 42 44;
+  --zs-line2: 35 35 37;
+  --zs-ctl-line: 113 113 120;
+  /* three text roles; "dim" is for meta and captions and holds 4.5:1 on card and raised surfaces */
+  --zs-text: 237 237 237;
+  --zs-muted: 161 161 166;
+  --zs-dim: 140 140 146;
+  /* the one accent: fills, lines and the selection marker; "-t" is the same hue for text */
+  --zs-accent: 79 181 205;
+  --zs-accent-t: 126 200 219;
+  --zs-on-accent: 20 20 21;
+  /* semantic colours, toned to sit inside the ramp */
+  --zs-ok: 76 195 138;
+  --zs-warn: 231 176 60;
+  --zs-err: 229 72 77;
+  --zs-err-t: 245 107 112;
+  --zs-info: 79 181 205;
 
   color: rgb(var(--zs-text));
-  background:
-    radial-gradient(900px 520px at 82% -8%, rgb(var(--zs-accent) / 0.17), transparent 70%),
-    radial-gradient(760px 460px at 0% 104%, rgb(var(--zs-info) / 0.09), transparent 70%),
-    rgb(var(--zs-bg));
-  border-top: 2px solid rgb(var(--zs-accent));
+  background: rgb(var(--zs-bg));
+  border-radius: 16px;
 }
 
 .zs-admin :focus-visible {
   outline: 2px solid rgb(var(--zs-accent-t));
   outline-offset: 2px;
-}
-
-/* gradient hairline on the one highlighted card per screen */
-.zs-hl::before {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  border-radius: 12px;
-  padding: 1px;
-  pointer-events: none;
-  opacity: 0.75;
-  background: linear-gradient(135deg, rgb(var(--zs-accent) / 0.9), rgb(var(--zs-violet)) 48%, rgb(var(--zs-info) / 0.8));
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  mask-composite: exclude;
 }
 
 /* loading placeholders */
@@ -80,81 +58,57 @@
 }
 
 /* sparkline x labels: centred on their data point */
-.zs-xl { position: relative; height: 18px; margin-top: 6px; }
+.zs-xl { position: relative; height: 16px; margin-top: 8px; }
 .zs-xl span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
 
-/* ---- 3D platform topology (CSS 3D, no WebGL: stays crisp and cheap) ---- */
+/* ---- platform topology: isometric CSS 3D, matte, colour only on health ---- */
 .zs-topo { container-type: inline-size; container-name: zs-topo; }
-.zs-topo-box { --k: 1; position: relative; height: calc(400px * var(--k)); margin-top: 10px; overflow: hidden; }
-.zs-topo-box::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(420px 250px at 50% 52%, rgb(var(--zs-accent) / 0.14), transparent 72%);
-}
+.zs-topo-box { --k: 1; position: relative; height: calc(400px * var(--k)); margin-top: 16px; overflow: hidden; }
 .zs-topo-scene { position: absolute; left: 50%; top: 0; width: 680px; height: 400px; margin-left: -340px; transform: scale(var(--k)); transform-origin: 50% 0; }
 .zs-topo-plane { position: absolute; left: 340px; top: 200px; width: 0; height: 0; transform-style: preserve-3d; transform: rotateX(58deg) rotateZ(-30deg); }
-.zs-topo-floor {
-  position: absolute; left: -609px; top: -635px; width: 1218px; height: 1270px;
-  background:
-    linear-gradient(rgb(var(--zs-grid) / 0.12) 1px, transparent 1px) 0 0 / 48px 48px,
-    linear-gradient(90deg, rgb(var(--zs-grid) / 0.12) 1px, transparent 1px) 0 0 / 48px 48px;
-  -webkit-mask-image: radial-gradient(closest-side, #000 42%, transparent 88%);
-  mask-image: radial-gradient(closest-side, #000 42%, transparent 88%);
-}
-.zs-topo-edge { position: absolute; height: 3px; margin-top: -1.5px; border-radius: 3px; background: rgb(var(--zs-accent) / 0.3); transform-origin: 0 50%; overflow: hidden; }
-.zs-topo-pulse {
-  position: absolute; left: 0; top: 0; width: 100%; height: 100%;
-  background: linear-gradient(90deg, transparent 0, transparent 4%, rgb(var(--zs-accent-t)) 16%, transparent 24%);
-  transform: translateX(-30%);
-  animation: zs-flow 3.2s linear infinite;
-}
-.zs-t-edge { --c: var(--zs-c-edge); }
-.zs-t-app { --c: var(--zs-c-app); }
-.zs-t-data { --c: var(--zs-c-data); }
-.zs-t-warn { --c: var(--zs-c-warn); }
-.zs-t-err { --c: var(--zs-c-err); }
-.zs-t-idle { --c: var(--zs-c-idle); }
+.zs-topo-edge { position: absolute; height: 2px; margin-top: -1px; border-radius: 1px; background: rgb(var(--zs-text) / 0.2); transform-origin: 0 50%; }
+
+/* health decides the one colour in the scene */
+.zs-t-ok { --c: var(--zs-ok); }
+.zs-t-warn { --c: var(--zs-warn); }
+.zs-t-err { --c: var(--zs-err); }
+.zs-t-idle { --c: var(--zs-dim); }
+
 .zs-topo-pad {
   position: absolute; width: 92px; height: 60px; border-radius: 12px;
-  border: 1.5px solid rgb(var(--c) / 0.7);
-  background: linear-gradient(145deg, rgb(var(--c) / 0.3), rgb(var(--c) / 0.08));
-  box-shadow: 0 0 28px rgb(var(--c) / 0.35);
+  border: 1px solid rgb(var(--zs-text) / 0.16);
+  background: rgb(var(--zs-inset));
   transform-style: preserve-3d;
 }
-.zs-topo-pad::before { content: ""; position: absolute; inset: -1.5px; border-radius: 12px; background: rgb(var(--c) / 0.45); transform: translateZ(-10px); }
-.zs-topo-pad.zs-t-warn, .zs-topo-pad.zs-t-err { animation: zs-breathe 2.6s ease-in-out infinite; }
+.zs-topo-pad::before { content: ""; position: absolute; inset: -1px; border-radius: 12px; background: rgb(var(--zs-deep)); transform: translateZ(-10px); }
+.zs-topo-pad.zs-t-warn, .zs-topo-pad.zs-t-err { border-color: rgb(var(--c) / 0.7); }
+
 .zs-topo-node {
-  position: absolute; width: 140px; height: 52px; padding: 0 10px;
-  display: flex; flex-direction: column; justify-content: center; gap: 3px;
-  border-radius: 10px; border: 1px solid rgb(var(--c) / 0.6);
-  background: linear-gradient(180deg, rgb(var(--c) / 0.2), rgb(var(--c) / 0.07)), rgb(var(--zs-panel));
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
+  position: absolute; width: 156px; height: 56px; padding: 0 12px;
+  display: flex; flex-direction: column; justify-content: center; gap: 4px;
+  border-radius: 10px; border: 1px solid rgb(var(--zs-text) / 0.16);
+  background: rgb(var(--zs-hover));
   transform-origin: 50% 100%;
   transform: rotateZ(30deg) rotateX(-58deg);
 }
 .zs-topo-node::after {
   content: ""; position: absolute; left: 50%; bottom: -6px; width: 10px; height: 10px; margin-left: -5px;
-  background: rgb(var(--zs-panel)); border: solid rgb(var(--c) / 0.6); border-width: 0 1px 1px 0; transform: rotate(45deg);
+  background: rgb(var(--zs-hover)); border: solid rgb(var(--zs-text) / 0.16); border-width: 0 1px 1px 0; transform: rotate(45deg);
 }
-.zs-topo-node b { display: flex; align-items: center; gap: 7px; font-size: 12.5px; line-height: 1.2; font-weight: 600; color: rgb(var(--zs-text)); }
-.zs-topo-node i { font-size: 11px; line-height: 1.3; font-style: normal; color: rgb(var(--zs-muted)); }
+.zs-topo-node b { display: flex; align-items: center; gap: 8px; font-size: 15px; line-height: 1.2; font-weight: 500; color: rgb(var(--zs-text)); }
+.zs-topo-node i { font-size: 14.5px; line-height: 1.3; font-style: normal; color: rgb(var(--zs-dim)); }
 
-@keyframes zs-flow { from { transform: translateX(-30%); } to { transform: translateX(100%); } }
-@keyframes zs-breathe {
-  0%, 100% { box-shadow: 0 0 18px rgb(var(--c) / 0.25); }
-  50% { box-shadow: 0 0 40px rgb(var(--c) / 0.6); }
+/* narrow cards: the stage would shrink below a readable size, so show the same services as plain tiles */
+.zs-topo-tiles { display: none; margin-top: 16px; }
+@container zs-topo (max-width: 700px) { .zs-topo-box { --k: 0.88; } }
+@container zs-topo (max-width: 600px) { .zs-topo-box { --k: 0.82; } }
+@container zs-topo (max-width: 559px) {
+  .zs-topo-box { display: none; }
+  .zs-topo-tiles { display: grid; }
 }
-
-@container zs-topo (max-width: 720px) { .zs-topo-box { --k: 0.86; } }
-@container zs-topo (max-width: 600px) { .zs-topo-box { --k: 0.7; } }
-@container zs-topo (max-width: 480px) { .zs-topo-box { --k: 0.54; } }
-@container zs-topo (max-width: 380px) { .zs-topo-box { --k: 0.42; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .zs-topo-pulse, .zs-sk, .zs-topo-pad.zs-t-warn, .zs-topo-pad.zs-t-err { animation: none; }
-  .zs-topo-pulse { transform: translateX(30%); }
+  .zs-sk { animation: none; }
 }
 
 /* A grid with no explicit column template sizes its implicit track to its widest content, and a table's minimum

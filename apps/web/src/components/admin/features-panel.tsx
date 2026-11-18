@@ -27,7 +27,7 @@ export function FeaturesPanel() {
         id="h-features"
         title="Feature registry"
         sub="Every feature a plan can switch on. The registry is code, not data: it changes with a release, not from this page."
-        right={<><Src>GET /platform/features</Src><Button onClick={list.reload} disabled={list.state.status === "loading"}>Refresh</Button></>}
+        right={<><Src>GET /platform/features</Src><Button variant="ghost" onClick={list.reload} disabled={list.state.status === "loading"}>Refresh</Button></>}
       />
       <Section state={list.state} bare inset onRetry={list.reload} loading={<Skeleton className="h-[260px]" />}>
         {({ items }) => {
@@ -56,7 +56,7 @@ export function FeaturesPanel() {
                   {rows.map((f) => (
                     <tr key={f.key}>
                       <Td>
-                        <span className="block font-semibold text-zs-text">{f.displayName}</span>
+                        <span className="block font-medium text-zs-text">{f.displayName}</span>
                         <Mono className="text-zs-dim">{f.key}</Mono>
                       </Td>
                       <Td>

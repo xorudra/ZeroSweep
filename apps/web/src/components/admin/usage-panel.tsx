@@ -41,7 +41,7 @@ function UsageCard({ data }: { data: CommercialData }) {
         id="h-usage"
         title="Usage by billing period"
         sub="Metered counts per organization, summed over each billing period."
-        right={<><Src>GET /platform/usage</Src><Button onClick={usage.reload} disabled={usage.state.status === "loading"}>Refresh</Button></>}
+        right={<><Src>GET /platform/usage</Src><Button variant="ghost" onClick={usage.reload} disabled={usage.state.status === "loading"}>Refresh</Button></>}
       />
       <Section state={usage.state} bare inset onRetry={usage.reload} loading={<Skeleton className="h-[240px]" />}>
         {({ items }) => {
@@ -61,15 +61,15 @@ function UsageCard({ data }: { data: CommercialData }) {
           return (
             <>
               <div className="flex flex-wrap gap-3 px-5 pb-4">
-                <label className="grid min-w-[200px] flex-[1_1_200px] max-w-full gap-1.5">
-                  <span className="text-xs font-semibold text-zs-muted">Organization</span>
+                <label className="grid min-w-[200px] flex-[1_1_200px] max-w-full gap-2">
+                  <span className="text-xs font-medium text-zs-muted">Organization</span>
                   <Select value={org} onChange={(e) => { setOrg(e.target.value); setLimit(PAGE); }}>
                     <option value="ALL">All organizations</option>
                     {orgIds.map((id) => <option key={id} value={id}>{label(id)}</option>)}
                   </Select>
                 </label>
-                <label className="grid min-w-[200px] flex-[1_1_200px] max-w-full gap-1.5">
-                  <span className="text-xs font-semibold text-zs-muted">Metric</span>
+                <label className="grid min-w-[200px] flex-[1_1_200px] max-w-full gap-2">
+                  <span className="text-xs font-medium text-zs-muted">Metric</span>
                   <Select value={metric} onChange={(e) => { setMetric(e.target.value); setLimit(PAGE); }}>
                     <option value="ALL">All metrics</option>
                     {metrics.map((m) => <option key={m} value={m}>{m}</option>)}
@@ -227,8 +227,8 @@ function ResolutionCard() {
       <ol className="mt-3 grid gap-3 text-[13px]">
         {steps.map(([title, text], i) => (
           <li key={title} className="flex gap-3">
-            <span aria-hidden="true" className="mt-0.5 grid h-5 w-5 flex-none place-items-center rounded-full border border-zs-line text-[11px] text-zs-dim">{i + 1}</span>
-            <span><b className="block font-semibold text-zs-text">{title}</b><span className="block text-xs leading-relaxed text-zs-dim">{text}</span></span>
+            <span aria-hidden="true" className="mt-0.5 grid h-5 w-5 flex-none place-items-center rounded-full border border-zs-line text-xs text-zs-dim">{i + 1}</span>
+            <span><b className="block font-medium text-zs-text">{title}</b><span className="block text-xs leading-relaxed text-zs-dim">{text}</span></span>
           </li>
         ))}
       </ol>

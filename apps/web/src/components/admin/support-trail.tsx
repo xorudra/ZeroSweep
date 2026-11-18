@@ -38,7 +38,7 @@ export function AuditTrail({
         id="h-trail"
         title="Audit trail"
         sub={<>Support access for {orgName ?? <Mono>{shortId(orgId)}…</Mono>}, oldest first, as the API returns it. Times are UTC. Ids, times and the request reason only.</>}
-        right={<><Src>GET /platform/audit?organizationId=</Src><Button onClick={trail.reload} disabled={trail.state.status === "loading"}>Refresh</Button></>}
+        right={<><Src>GET /platform/audit?organizationId=</Src><Button variant="ghost" onClick={trail.reload} disabled={trail.state.status === "loading"}>Refresh</Button></>}
       />
       <Section state={trail.state} bare inset onRetry={trail.reload} loading={<Skeleton className="h-[180px]" />}>
         {({ items }) => {
@@ -86,8 +86,8 @@ export function AuditTrail({
                         <tr key={r.id} className={session && r.resourceId === session.id ? "bg-zs-hover" : undefined}>
                           <Td className="align-top">
                             <Pill tone={SUPPORT_ACTION_TONE[r.action] ?? "neutral"}>{SUPPORT_ACTION_LABEL[r.action] ?? r.action}</Pill>
-                            <Mono className="mt-1 block text-[11px] text-zs-dim">{r.action}</Mono>
-                            <Mono className="mt-0.5 block whitespace-nowrap text-xs">{formatDateTimeUtc(r.createdAt)}</Mono>
+                            <Mono className="mt-1 block text-xs text-zs-dim">{r.action}</Mono>
+                            <Mono className="mt-1 block whitespace-nowrap text-xs">{formatDateTimeUtc(r.createdAt)}</Mono>
                           </Td>
                           <Td className="align-top">
                             <span className="block text-xs text-zs-dim">by {r.actorId ? <Mono title={r.actorId}>{shortId(r.actorId)}…</Mono> : "—"}</span>

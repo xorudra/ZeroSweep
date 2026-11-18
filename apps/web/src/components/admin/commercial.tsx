@@ -1,14 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { BillingPanel } from "./billing-panel";
 import { useCommercialData } from "./commercial-data";
 import { billingLabel, modeLabel } from "./commercial-info";
 import { FeaturesPanel } from "./features-panel";
-import { formatCount } from "./format";
+import { formatCount, humanize } from "./format";
 import { LicensesPanel } from "./licenses-panel";
 import { PlansPanel } from "./plans-panel";
-import { Button, Callout, Card, Kpi, PageTitle, Pill, Tabs } from "./primitives";
+import { Button, Callout, Card, Kpi, KpiGrid, PageTitle, Pill, TabLabel, Tabs } from "./primitives";
 import { ForbiddenBlock } from "./states";
 import { SubscriptionsPanel } from "./subscriptions-panel";
 import { UsagePanel } from "./usage-panel";
@@ -41,9 +41,9 @@ export function CommercialScreen({ initialTab = "plans" }: { initialTab?: Commer
   const closed = [data.release, data.plans, data.subs, data.trials, data.orgs].some((s) => s.status === "forbidden");
   const loading = [data.release, data.plans, data.subs, data.trials, data.orgs].every((s) => s.status === "loading");
 
-  const tabs: Array<{ id: CommercialTab; label: string }> = [
-    { id: "plans", label: plans ? `Plans (${plans.length})` : "Plans" },
-    { id: "subs", label: subs ? `Subscriptions & trials (${subs.length})` : "Subscriptions & trials" },
+  const tabs: Array<{ id: CommercialTab; label: ReactNode }> = [
+    { id: "plans", label: <TabLabel count={plans?.length}>Plans</TabLabel> },
+    { id: "subs", label: <TabLabel count={subs?.length}>Subscriptions & trials</TabLabel> },
     { id: "licenses", label: "Licenses" },
     { id: "usage", label: "Usage & quotas" },
     { id: "billing", label: "Billing" },
@@ -61,34 +61,29 @@ export function CommercialScreen({ initialTab = "plans" }: { initialTab?: Commer
         <Card><ForbiddenBlock /></Card>
       ) : (
         <div className="grid gap-4">
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(170px,100%),1fr))] gap-4">
+          <KpiGrid count={5}>
             <Kpi
               label="Release"
-              swatch="#6C5CE7"
-              value={rel ? <span className="break-all text-[24px]">{rel.version}</span> : dash}
+              value={rel ? <span className="break-all text-[20px] min-[480px]:text-[24px]">{rel.version}</span> : dash}
               foot={rel ? <span>{modeLabel(rel.productMode)} mode</span> : null}
             />
             <Kpi
               label="Billing"
-              swatch="#57C7FF"
-              value={rel ? <span className="text-[24px]">{billingLabel(rel.billing.status)}</span> : dash}
-              foot={rel ? <span>{rel.billing.provider ? `Provider: ${rel.billing.provider}` : "No provider"}</span> : null}
+              value={rel ? <span className="text-[20px] min-[480px]:text-[24px]">{billingLabel(rel.billing.status)}</span> : dash}
+              foot={rel ? <span>{rel.billing.provider ? `Provider: ${humanize(rel.billing.provider)}` : "No provider"}</span> : null}
             />
             <Kpi
               label="Licensing"
-              swatch="#CB3CFF"
               value={rel ? (rel.licensingEnabled ? "On" : "Off") : dash}
               foot={rel ? <span>{rel.licensingEnabled ? "Signed licenses are verified" : "No verification key configured"}</span> : null}
             />
             <Kpi
-              label="Past-due subscriptions"
-              swatch="#F5C542"
+              label="Past due"
               value={pastDue !== null ? <span className={pastDue > 0 ? "text-zs-warn" : undefined}>{formatCount(pastDue)}</span> : dash}
-              foot={subs ? <span>of {formatCount(subs.length)} loaded</span> : null}
+              foot={subs ? <span>of {formatCount(subs.length)} subscriptions loaded</span> : null}
             />
             <Kpi
               label="Overdue trials"
-              swatch="#FF5C7A"
               value={overdue !== null ? <span className={overdue > 0 ? "text-zs-warn" : undefined}>{formatCount(overdue)}</span> : dash}
               foot={
                 overdue === null ? null
@@ -96,7 +91,7 @@ export function CommercialScreen({ initialTab = "plans" }: { initialTab?: Commer
                 : <span>None past their end</span>
               }
             />
-          </div>
+          </KpiGrid>
 
           {data.release.status === "error" ? (
             <Callout tone="warn" title="Release information could not be loaded">
