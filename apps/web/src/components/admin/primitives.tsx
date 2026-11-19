@@ -85,7 +85,7 @@ export function PageTitle({ title, lead, actions }: { title: string; lead?: Reac
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="text-[28px] font-medium leading-tight text-zs-text text-balance">{title}</h1>
+        <h1 className="text-[28px] font-medium leading-tight tracking-[-0.01em] text-zs-text text-balance">{title}</h1>
         {lead ? <p className="mt-2 max-w-[640px] text-[13px] leading-relaxed text-zs-muted">{lead}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -163,7 +163,7 @@ export function Button({
       disabled={disabled || busy}
       aria-busy={busy || undefined}
       className={cn(
-        "inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-4 text-[13px] font-medium transition-colors motion-reduce:transition-none",
+        "inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-4 text-[13px] font-medium transition-[color,background-color,border-color,transform] duration-150 ease-out active:scale-[0.97] motion-reduce:transition-none",
         "disabled:cursor-not-allowed disabled:opacity-50 [@media(pointer:coarse)]:min-h-11",
         BUTTON[variant], className,
       )}
@@ -314,7 +314,7 @@ export function Tabs<T extends string>({
                 setTimeout(() => document.getElementById(`${idPrefix}-tab-${tabs[next].id}`)?.focus(), 0);
               }}
               className={cn(
-                "inline-flex min-h-11 flex-none items-center gap-2 whitespace-nowrap border-b-2 px-4 text-[13px] font-medium transition-colors motion-reduce:transition-none",
+                "inline-flex min-h-11 flex-none items-center gap-2 whitespace-nowrap border-b-2 px-4 text-[13px] font-medium transition-[color,background-color,border-color,transform] duration-150 ease-out active:scale-[0.97] motion-reduce:transition-none",
                 selected ? "border-zs-accent text-zs-text" : "border-transparent text-zs-dim hover:text-zs-text",
               )}
             >
