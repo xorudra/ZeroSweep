@@ -19,6 +19,7 @@ function InviteForm() {
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [ageConfirmed, setAgeConfirmed] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -30,7 +31,12 @@ function InviteForm() {
     try {
       await apiFetch("/invitations/accept", {
         method: "POST",
-        body: JSON.stringify({ token: token.trim(), name: name.trim(), password, ageConfirmed }),
+        // F26 consent record: the tick above is the acceptance; the
+        // version accepted is sent explicitly so the API can persist
+        // exactly what was agreed to. Keep in sync with
+        // CURRENT_TERMS_VERSION in @zerosweep/validation (same pattern
+        // as api-client's register call).
+        body: JSON.stringify({ token: token.trim(), name: name.trim(), password, ageConfirmed, termsAccepted, termsVersion: "2026-10-10" }),
       });
       setDone(true);
     } catch (err) {
@@ -49,6 +55,19 @@ function InviteForm() {
     color: "#000", fontWeight: 500, fontSize: "0.875rem", cursor: "pointer", opacity: busy ? 0.6 : 1,
     display: "block", textAlign: "center", textDecoration: "none", boxSizing: "border-box",
   };
+  // Black tick boxes (owner order 2026-11-18): native checkboxes render
+  // white, so appearance is stripped and the white check is drawn from
+  // state when the box is ticked.
+  const checkbox = (checked: boolean): React.CSSProperties => ({
+    appearance: "none", WebkitAppearance: "none",
+    width: 16, height: 16, minWidth: 16, flexShrink: 0,
+    marginTop: "0.2rem", padding: 0, boxSizing: "border-box",
+    background: "#000", border: "1px solid #666", borderRadius: 4, cursor: "pointer",
+    backgroundImage: checked
+      ? "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\")"
+      : "none",
+    backgroundRepeat: "no-repeat", backgroundPosition: "center", backgroundSize: "12px 12px",
+  });
 
   return (
     <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "#000", color: "#fff", fontFamily: "'Inter',-apple-system,sans-serif", padding: "1rem" }}>
@@ -72,11 +91,17 @@ function InviteForm() {
               <input style={input} type="text" placeholder="Full Name" aria-label="Full name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required />
               <input style={input} type="password" placeholder="Choose a password" aria-label="Password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required />
               <label style={{ display: "flex", gap: "0.5rem", alignItems: "flex-start", fontSize: "0.8rem", color: "#bbb", lineHeight: 1.5, textAlign: "left", cursor: "pointer" }}>
-                <input type="checkbox" checked={ageConfirmed} onChange={(e) => setAgeConfirmed(e.target.checked)} required style={{ marginTop: "0.2rem" }} />
+                <input type="checkbox" checked={ageConfirmed} onChange={(e) => setAgeConfirmed(e.target.checked)} required style={checkbox(ageConfirmed)} />
                 I confirm I am 18 years or older
               </label>
+              <label style={{ display: "flex", gap: "0.5rem", alignItems: "flex-start", fontSize: "0.8rem", color: "#bbb", lineHeight: 1.5, textAlign: "left", cursor: "pointer" }}>
+                <input type="checkbox" checked={termsAccepted} onChange={(e) => setTermsAccepted(e.target.checked)} required style={checkbox(termsAccepted)} />
+                <span>
+                  I agree to the <Link href="/legal/terms" style={{ color: "#bbb", textDecoration: "underline" }}>Terms of Service</Link> and <Link href="/legal/privacy" style={{ color: "#bbb", textDecoration: "underline" }}>Privacy Policy</Link>
+                </span>
+              </label>
               {error ? <p role="alert" style={{ margin: 0, fontSize: "0.85rem", color: "#fca5a5", textAlign: "left" }}>{error}</p> : null}
-              <button type="submit" style={{ ...primaryBtn, opacity: busy || !ageConfirmed ? 0.6 : 1 }} disabled={busy || !ageConfirmed}>{busy ? "Creating account…" : "Create my account"}</button>
+              <button type="submit" style={{ ...primaryBtn, opacity: busy || !ageConfirmed || !termsAccepted ? 0.6 : 1 }} disabled={busy || !ageConfirmed || !termsAccepted}>{busy ? "Creating account…" : "Create my account"}</button>
               <p style={{ margin: 0, fontSize: "0.75rem", color: "#888", lineHeight: 1.5 }}>
                 By accepting you agree to the <Link href="/legal/terms" style={{ color: "#bbb", textDecoration: "underline" }}>Terms of Service</Link> and <Link href="/legal/privacy" style={{ color: "#bbb", textDecoration: "underline" }}>Privacy Policy</Link> — and that you will only assess targets you own or are authorized to test.
               </p>

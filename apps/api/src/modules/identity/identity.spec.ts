@@ -30,6 +30,7 @@ import { SsoService, type OidcTransport } from "./sso/sso.service";
 import { ScimService } from "./scim/scim.service";
 import { KeysService } from "./keys/keys.service";
 import { GovernanceService } from "./governance/governance.service";
+import { CURRENT_TERMS_VERSION } from "@zerosweep/validation";
 import type { RequestUser } from "../../common/decorators/auth.decorators";
 
 /* ------------------------------------------------------------------ */
@@ -582,8 +583,15 @@ describe("domains & invitations (§129, §63–65)", () => {
     const admin = await seedUser("org-a", "admin@example.com", "OWNER");
     const me = asUser(admin.id, admin.email, "org-a", "OWNER");
     const invite = await w.governance.createInvitation(me, { email: "new@example.com", role: "ANALYST" }) as { token: string };
-    const accepted = await w.governance.acceptInvitation(invite.token, { name: "Rudra", password: "Brand-New-Pass-42!", ageConfirmed: true }) as { accepted: boolean };
+    const accepted = await w.governance.acceptInvitation(invite.token, { name: "Rudra", password: "Brand-New-Pass-42!", ageConfirmed: true, termsAccepted: true, termsVersion: CURRENT_TERMS_VERSION }) as { accepted: boolean };
     expect(accepted.accepted).toBe(true);
+    // F26: the consent record is persisted on the created user row, and
+    // the acceptance audit entry carries the agreed version + age flag.
+    const created = db.user.rows.find((r) => r.normalizedEmail === "new@example.com")!;
+    expect(created.termsVersion).toBe(CURRENT_TERMS_VERSION);
+    expect(created.termsAcceptedAt).toBeInstanceOf(Date);
+    const auditEntry = w.auditRecords.find((r) => r.action === "INVITATION_ACCEPTED")!;
+    expect(auditEntry.metadata).toEqual({ termsVersion: CURRENT_TERMS_VERSION, ageConfirmed: true });
     await expect(w.governance.acceptInvitation(invite.token, {})).rejects.toThrow(/invalid or already used/);
   });
 
@@ -595,8 +603,46 @@ describe("domains & invitations (§129, §63–65)", () => {
     const invite = await w.governance.createInvitation(me, { email: "young@example.com", role: "ANALYST" }) as { token: string };
     await expect(w.governance.acceptInvitation(invite.token, { name: "Young", password: "Brand-New-Pass-42!" })).rejects.toThrow(/18 years or older/);
     await expect(w.governance.acceptInvitation(invite.token, { name: "Young", password: "Brand-New-Pass-42!", ageConfirmed: false })).rejects.toThrow(/18 years or older/);
-    const accepted = await w.governance.acceptInvitation(invite.token, { name: "Young", password: "Brand-New-Pass-42!", ageConfirmed: true }) as { accepted: boolean };
+    const accepted = await w.governance.acceptInvitation(invite.token, { name: "Young", password: "Brand-New-Pass-42!", ageConfirmed: true, termsAccepted: true, termsVersion: CURRENT_TERMS_VERSION }) as { accepted: boolean };
     expect(accepted.accepted).toBe(true);
+  });
+
+  it("invitation acceptance refuses account creation without current terms acceptance and does not burn the token", async () => {
+    const w = makeWorld();
+    await seedOrg("org-a");
+    const admin = await seedUser("org-a", "admin@example.com", "OWNER");
+    const me = asUser(admin.id, admin.email, "org-a", "OWNER");
+    const invite = await w.governance.createInvitation(me, { email: "terms@example.com", role: "ANALYST" }) as { token: string };
+    const base = { name: "Terms", password: "Brand-New-Pass-42!", ageConfirmed: true };
+    await expect(w.governance.acceptInvitation(invite.token, { ...base })).rejects.toThrow(/Terms of Service and Privacy Policy/);
+    await expect(w.governance.acceptInvitation(invite.token, { ...base, termsAccepted: false, termsVersion: CURRENT_TERMS_VERSION })).rejects.toThrow(/Terms of Service and Privacy Policy/);
+    await expect(w.governance.acceptInvitation(invite.token, { ...base, termsAccepted: true, termsVersion: "1900-01-01" })).rejects.toThrow(/Terms of Service and Privacy Policy/);
+    // No account was created and the single-use token survived the refusals.
+    expect(db.user.rows.some((r) => r.normalizedEmail === "terms@example.com")).toBe(false);
+    expect(db.organizationInvitation.rows[0].status).toBe("PENDING");
+    const accepted = await w.governance.acceptInvitation(invite.token, { ...base, termsAccepted: true, termsVersion: CURRENT_TERMS_VERSION }) as { accepted: boolean };
+    expect(accepted.accepted).toBe(true);
+  });
+
+  it("an existing account accepting another invitation is not re-gated and its stored terms record is untouched", async () => {
+    const w = makeWorld();
+    await seedOrg("org-a");
+    await seedOrg("org-b");
+    const adminA = await seedUser("org-a", "admin@example.com", "OWNER");
+    const adminB = await seedUser("org-b", "admin-b@example.com", "OWNER");
+    const existing = await seedUser("org-a", "member@example.com", "MEMBER");
+    const originalTermsAt = new Date("2026-10-10T00:00:00Z");
+    const row = db.user.rows.find((r) => r.id === existing.id)!;
+    row.termsVersion = "2026-10-10";
+    row.termsAcceptedAt = originalTermsAt;
+    const invite = await w.governance.createInvitation(asUser(adminB.id, adminB.email, "org-b", "OWNER"), { email: "member@example.com", role: "ANALYST" }) as { token: string };
+    void adminA;
+    // No password, no age/terms fields — the existing-account path.
+    const accepted = await w.governance.acceptInvitation(invite.token, {}) as { accepted: boolean };
+    expect(accepted.accepted).toBe(true);
+    expect(db.membership.rows.some((m) => m.userId === existing.id && m.organizationId === "org-b")).toBe(true);
+    expect(row.termsVersion).toBe("2026-10-10");
+    expect(row.termsAcceptedAt).toBe(originalTermsAt);
   });
 });
 
