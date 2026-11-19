@@ -35,6 +35,8 @@
   --zs-err: 229 72 77;
   --zs-err-t: 245 107 112;
   --zs-info: 79 181 205;
+  /* severity HIGH sits between warn and err; the other severities reuse err, warn, muted and dim */
+  --zs-sev-high: 230 124 68;
 
   color: rgb(var(--zs-text));
   background: rgb(var(--zs-bg));

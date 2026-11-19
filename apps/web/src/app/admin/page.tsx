@@ -18,7 +18,7 @@ import { useAdminData } from "@/components/admin/use-admin-data";
 const SEVERITY_ORDER = ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"];
 /** Severity is the one place on this screen with several hues, and each one means something: warm for what needs action, grey for the rest. */
 const SEVERITY_COLORS: Record<string, string> = {
-  CRITICAL: "rgb(var(--zs-err))", HIGH: "rgb(230 124 68)", MEDIUM: "rgb(var(--zs-warn))", LOW: "rgb(var(--zs-muted))", INFO: "rgb(var(--zs-dim) / 0.6)",
+  CRITICAL: "rgb(var(--zs-err))", HIGH: "rgb(var(--zs-sev-high))", MEDIUM: "rgb(var(--zs-warn))", LOW: "rgb(var(--zs-muted))", INFO: "rgb(var(--zs-dim) / 0.6)",
 };
 const NEUTRAL_BAR = "rgb(var(--zs-dim))";
 const SCAN_ORDER = ["COMPLETED", "RUNNING", "QUEUED", "PENDING", "PAUSED", "FAILED", "CANCELLED"];

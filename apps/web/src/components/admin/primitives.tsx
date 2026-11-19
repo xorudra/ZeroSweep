@@ -139,7 +139,7 @@ export function Callout({ tone = "info", title, children, className }: { tone?: 
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 const BUTTON: Record<ButtonVariant, string> = {
-  primary: "border-transparent bg-zs-text text-zs-on-accent hover:bg-white",
+  primary: "border-transparent bg-zs-text text-zs-on-accent hover:bg-zs-text/90",
   secondary: "border-zs-ctl bg-zs-inset text-zs-text hover:bg-zs-hover",
   ghost: "border-transparent bg-transparent text-zs-muted hover:bg-zs-hover hover:text-zs-text",
   danger: "border-zs-err/50 bg-zs-err/10 text-zs-err-t hover:bg-zs-err/20",

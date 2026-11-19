@@ -16,6 +16,7 @@ export default {
           text: zs("text"), muted: zs("muted"), dim: zs("dim"),
           accent: zs("accent"), "accent-t": zs("accent-t"), "on-accent": zs("on-accent"),
           ok: zs("ok"), warn: zs("warn"), err: zs("err"), "err-t": zs("err-t"), info: zs("info"),
+          "sev-high": zs("sev-high"),
         },
       },
     },
