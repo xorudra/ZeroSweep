@@ -119,6 +119,7 @@ const GROUPS: NavGroup[] = [
       { href: "/settings/usage", label: "Usage" }, { href: "/settings/plan", label: "Plan & Entitlements" },
       { href: "/settings/billing", label: "Billing" }, { href: "/settings/license", label: "License" },
       { href: "/status", label: "Status" }, { href: "/settings", label: "Settings" },
+      { href: "/settings/support-access", label: "Support Access" },
     ],
   },
 ];

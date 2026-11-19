@@ -161,6 +161,29 @@ export class PlatformControlDataService {
     });
   }
 
+  /** Tenant-side inbox (§100–§103): the support sessions asked of ONE
+   *  organization, behind its OWNER/ADMIN approval screen. The
+   *  organization always comes from the caller's membership, never from
+   *  a parameter the caller supplies — Prisma reads an undefined filter
+   *  as "no filter" and would hand back every tenant's sessions.
+   *  Operator and approver ids are resolved to names/emails so the
+   *  approver can see who is asking; metadata only, as everywhere on
+   *  this surface. */
+  async listIncomingSupportSessions(organizationId: string): Promise<any[]> {
+    if (!organizationId) throw new BadRequestException("organizationId is required.");
+    const sessions = await this.listSupportSessions(organizationId);
+    const ids = [...new Set(sessions.flatMap((s: any) => [s.operatorId, s.approvedById]).filter(Boolean))];
+    const users = ids.length
+      ? await (this.prisma as any).user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, email: true } })
+      : [];
+    const byId = new Map(users.map((u: any) => [u.id, { id: u.id, name: u.name, email: u.email }]));
+    return sessions.map((s: any) => ({
+      ...s,
+      operator: byId.get(s.operatorId) ?? null,
+      approvedBy: s.approvedById ? byId.get(s.approvedById) ?? null : null,
+    }));
+  }
+
   /**
    * §225: the audit trail for support access in ONE organization — its most
    * recent 500 events, oldest first. Taking the first 500 in ascending order

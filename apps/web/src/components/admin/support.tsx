@@ -199,7 +199,7 @@ export function SupportScreen() {
 function HowItWorks() {
   const steps: Array<[string, string]> = [
     ["1 · Request", "An operator names an organization, a reason of 10 to 1,000 characters, the areas in scope and a window of 1 to 168 hours. It starts awaiting approval. A tenant-approved flag in the request is ignored."],
-    ["2 · Approval", "Only an OWNER or ADMIN of that organization can approve, from their own side: the session is looked up under the approver’s own organization. The repo has no tenant-facing screen or notification for this yet."],
+    ["2 · Approval", "Only an OWNER or ADMIN of that organization can approve, from their own side: the session is looked up under the approver’s own organization. The tenant approves in Settings · Support Access; there is no notification for this yet."],
     ["3 · Window", "The clock starts at the request, not at approval, so a slow approval shortens the window. Once the expiry has passed the session grants nothing, whatever is stored."],
     ["4 · Record", "Requested, approved and ended are audited with ids; the request row also keeps the reason and areas. Expiry is not audited, and nothing records what an operator does during a session: no API route requires a session yet."],
   ];

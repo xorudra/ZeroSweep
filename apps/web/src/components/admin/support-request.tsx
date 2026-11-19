@@ -182,7 +182,7 @@ export function RequestForm({
           </p>
           <AuditNote action="SUPPORT_ACCESS_STARTED">the reason, areas and expiry go into the audit row</AuditNote>
           <Callout tone="info">
-            Nothing notifies the tenant, and no screen in this repo calls the approval route yet: give an OWNER or ADMIN of the organization the session id. Nothing stops a
+            Nothing notifies the tenant: an OWNER or ADMIN of the organization approves from their side, in Settings · Support Access. Nothing stops a
             platform administrator who is also an OWNER or ADMIN of that organization from approving their own request; the session then shows a “Same account” flag.
           </Callout>
           {action.error ? <Callout tone="err">{action.error}</Callout> : null}
