@@ -176,7 +176,7 @@ export function Button({
 }
 
 const CONTROL =
-  "min-h-10 w-full rounded-lg border border-zs-ctl bg-zs-inset px-3 text-[13px] text-zs-text placeholder:text-zs-dim disabled:opacity-50 [@media(pointer:coarse)]:min-h-11";
+  "min-h-10 w-full rounded-lg border border-zs-ctl bg-zs-inset px-3 text-[13px] text-zs-text transition-colors duration-150 placeholder:text-zs-dim focus:border-zs-accent-t disabled:opacity-50 motion-reduce:transition-none [@media(pointer:coarse)]:min-h-11";
 
 export function TextInput({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cn(CONTROL, className)} {...rest} />;

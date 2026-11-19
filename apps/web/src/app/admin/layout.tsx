@@ -37,7 +37,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   }, [path]);
   return (
     <div className="zs-admin min-h-full px-4 py-5 text-pretty md:px-8 md:py-8">
-      <div className="mb-8 flex flex-col gap-3 md:flex-row md:items-center md:gap-4">
+      <div className="sticky top-0 z-20 -mx-4 -mt-5 mb-8 flex flex-col gap-3 bg-[rgb(var(--zs-bg))] px-4 pb-3 pt-5 md:-mx-8 md:-mt-8 md:flex-row md:items-center md:gap-4 md:px-8 md:pt-8">
         <span className="text-xs font-medium text-zs-accent-t">Admin</span>
         <nav aria-label="Admin sections" className="-mx-1 flex min-w-0 flex-1 gap-1 overflow-x-auto px-1 [scrollbar-width:none] md:flex-wrap md:overflow-visible [&::-webkit-scrollbar]:hidden">
           {SCREENS.map((s) => {

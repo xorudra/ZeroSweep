@@ -43,6 +43,18 @@
   border-radius: 16px;
 }
 
+/* fields take the accent border while focused, so the active field is unmistakable */
+.zs-admin input:focus, .zs-admin textarea:focus, .zs-admin select:focus {
+  border-color: rgb(var(--zs-accent-t));
+}
+
+/* table rows answer the pointer, so a wide table stays scannable */
+.zs-admin tbody tr { transition: background-color 150ms ease-out; }
+.zs-admin tbody tr:hover { background: rgb(var(--zs-hover) / 0.45); }
+@media (prefers-reduced-motion: reduce) {
+  .zs-admin tbody tr { transition: none; }
+}
+
 .zs-admin :focus-visible {
   outline: 2px solid rgb(var(--zs-accent-t));
   outline-offset: 2px;
