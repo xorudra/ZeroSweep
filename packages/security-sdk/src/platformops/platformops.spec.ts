@@ -91,7 +91,7 @@ describe("queue policy (§41–§46)", () => {
     expect(leaseState(lease, 12_000)).toBe("EXPIRED");
   });
   it("operator retry is limited to IDs-only governed job kinds", () => {
-    expect(operatorRetryAllowed("SCAN_ORCHESTATION")).toBe(true);
+    expect(operatorRetryAllowed("SCAN_ORCHESTRATION")).toBe(true);
     expect(operatorRetryAllowed("ARBITRARY_SHELL")).toBe(false);
     expect(operatorRetryAllowed(undefined)).toBe(false);
   });

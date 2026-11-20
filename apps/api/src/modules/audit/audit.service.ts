@@ -18,8 +18,13 @@ export interface AuditEntry {
 export class AuditService {
   constructor(@Inject(PRISMA) private readonly prisma: PrismaClientLike) {}
 
-  async record(entry: AuditEntry): Promise<void> {
-    await this.prisma.auditLog.create({
+  /**
+   * Record one audit row. Pass `db` (a Prisma transaction client) to write
+   * the row inside the caller's transaction, so the audited change and its
+   * audit record commit or roll back together.
+   */
+  async record(entry: AuditEntry, db: Pick<PrismaClientLike, "auditLog"> = this.prisma): Promise<void> {
+    await db.auditLog.create({
       data: {
         actorId: entry.actorId, organizationId: entry.organizationId, workspaceId: entry.workspaceId,
         action: entry.action as never, resourceType: entry.resourceType, resourceId: entry.resourceId,

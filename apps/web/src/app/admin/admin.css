@@ -1,0 +1,144 @@
+/*
+ * Admin plane skin: graphite surfaces, hairline borders, one teal accent.
+ * The console keeps its light framed-sheet skin; this surface is dark ON
+ * PURPOSE so an operator always knows they are inside the platform plane.
+ *
+ * Surfaces and text are neutral, so colour stays on data (status, series).
+ * The accent is the console's own teal (#1b6c80) lightened to read on dark.
+ *
+ * Tokens are RGB triplets so Tailwind can apply opacity to them
+ * (bg-zs-ok/15, border-zs-accent/40); tailwind.config.ts maps them to the
+ * `zs-*` colour names. Everything is scoped to .zs-admin.
+ */
+.zs-admin {
+  /* surfaces: page, card, raised (inputs, active row), hover */
+  --zs-deep: 15 15 16;
+  --zs-bg: 20 20 21;
+  --zs-panel: 25 25 27;
+  --zs-inset: 35 35 37;
+  --zs-hover: 43 43 46;
+  /* hairlines: card edges and row separators; control borders keep 3:1 against the raised surface */
+  --zs-line: 42 42 44;
+  --zs-line2: 35 35 37;
+  --zs-ctl-line: 113 113 120;
+  /* three text roles; "dim" is for meta and captions and holds 4.5:1 on card and raised surfaces */
+  --zs-text: 237 237 237;
+  --zs-muted: 161 161 166;
+  --zs-dim: 140 140 146;
+  /* the one accent: fills, lines and the selection marker; "-t" is the same hue for text */
+  --zs-accent: 79 181 205;
+  --zs-accent-t: 126 200 219;
+  --zs-on-accent: 20 20 21;
+  /* semantic colours, toned to sit inside the ramp */
+  --zs-ok: 76 195 138;
+  --zs-warn: 231 176 60;
+  --zs-err: 229 72 77;
+  --zs-err-t: 245 107 112;
+  --zs-info: 79 181 205;
+  /* severity HIGH sits between warn and err; the other severities reuse err, warn, muted and dim */
+  --zs-sev-high: 230 124 68;
+
+  color: rgb(var(--zs-text));
+  background: rgb(var(--zs-bg));
+  border-radius: 16px;
+}
+
+/* fields take the accent border while focused, so the active field is unmistakable */
+.zs-admin input:focus, .zs-admin textarea:focus, .zs-admin select:focus {
+  border-color: rgb(var(--zs-accent-t));
+}
+
+/* table rows answer the pointer, so a wide table stays scannable */
+.zs-admin tbody tr { transition: background-color 150ms ease-out; }
+.zs-admin tbody tr:hover { background: rgb(var(--zs-hover) / 0.45); }
+@media (prefers-reduced-motion: reduce) {
+  .zs-admin tbody tr { transition: none; }
+}
+
+.zs-admin :focus-visible {
+  outline: 2px solid rgb(var(--zs-accent-t));
+  outline-offset: 2px;
+}
+
+/* loading placeholders: flat blocks that mirror the layout they stand in for (no gradient, no animation) */
+.zs-sk {
+  border-radius: 8px;
+  background: rgb(var(--zs-line2));
+}
+
+/* sparkline x labels: centred on their data point */
+.zs-xl { position: relative; height: 16px; margin-top: 8px; }
+.zs-xl span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+
+/* ---- platform topology: isometric CSS 3D, matte, colour only on health ---- */
+.zs-topo { container-type: inline-size; container-name: zs-topo; }
+.zs-topo-box { --k: 1; position: relative; height: calc(400px * var(--k)); margin-top: 16px; overflow: hidden; }
+.zs-topo-scene { position: absolute; left: 50%; top: 0; width: 680px; height: 400px; margin-left: -340px; transform: scale(var(--k)); transform-origin: 50% 0; }
+.zs-topo-plane { position: absolute; left: 340px; top: 200px; width: 0; height: 0; transform-style: preserve-3d; transform: rotateX(58deg) rotateZ(-30deg); }
+.zs-topo-edge { position: absolute; height: 2px; margin-top: -1px; border-radius: 1px; background: rgb(var(--zs-text) / 0.2); transform-origin: 0 50%; }
+
+/* health decides the one colour in the scene */
+.zs-t-ok { --c: var(--zs-ok); }
+.zs-t-warn { --c: var(--zs-warn); }
+.zs-t-err { --c: var(--zs-err); }
+.zs-t-idle { --c: var(--zs-dim); }
+
+.zs-topo-pad {
+  position: absolute; width: 92px; height: 60px; border-radius: 12px;
+  border: 1px solid rgb(var(--zs-text) / 0.16);
+  background: rgb(var(--zs-inset));
+  transform-style: preserve-3d;
+}
+.zs-topo-pad::before { content: ""; position: absolute; inset: -1px; border-radius: 12px; background: rgb(var(--zs-deep)); transform: translateZ(-10px); }
+.zs-topo-pad.zs-t-warn, .zs-topo-pad.zs-t-err { border-color: rgb(var(--c) / 0.7); }
+
+.zs-topo-node {
+  position: absolute; width: 156px; height: 56px; padding: 0 12px;
+  display: flex; flex-direction: column; justify-content: center; gap: 4px;
+  border-radius: 10px; border: 1px solid rgb(var(--zs-text) / 0.16);
+  background: rgb(var(--zs-hover));
+  transform-origin: 50% 100%;
+  transform: rotateZ(30deg) rotateX(-58deg);
+}
+.zs-topo-node::after {
+  content: ""; position: absolute; left: 50%; bottom: -6px; width: 10px; height: 10px; margin-left: -5px;
+  background: rgb(var(--zs-hover)); border: solid rgb(var(--zs-text) / 0.16); border-width: 0 1px 1px 0; transform: rotate(45deg);
+}
+.zs-topo-node b { display: flex; align-items: center; gap: 8px; font-size: 15px; line-height: 1.2; font-weight: 500; color: rgb(var(--zs-text)); }
+.zs-topo-node i { font-size: 14.5px; line-height: 1.3; font-style: normal; color: rgb(var(--zs-dim)); }
+
+/* narrow cards: the stage would shrink below a readable size, so show the same services as plain tiles */
+.zs-topo-tiles { display: none; margin-top: 16px; }
+@container zs-topo (max-width: 700px) { .zs-topo-box { --k: 0.88; } }
+@container zs-topo (max-width: 600px) { .zs-topo-box { --k: 0.82; } }
+@container zs-topo (max-width: 559px) {
+  .zs-topo-box { display: none; }
+  .zs-topo-tiles { display: grid; }
+}
+
+/* A grid with no explicit column template sizes its implicit track to its widest content, and a table's minimum
+   width then pushes the whole page sideways on a phone. Grids that name their columns keep them. */
+.zs-admin .grid:not([class*="grid-cols"]) { grid-template-columns: minmax(0, 1fr); }
+
+/* Stacked tables: when a table's frame is narrower than the table itself, each row becomes a block of
+   label/value lines (TableWrap stamps each cell with its column header) instead of scrolling sideways.
+   Full-width cells (colSpan: notes, forms, empty states) stay plain blocks. */
+@container (max-width: 660px) {
+  .zs-tablewrap > table { min-width: 0 !important; }
+  .zs-tablewrap thead { display: none; }
+  .zs-tablewrap tbody, .zs-tablewrap tr, .zs-tablewrap td { display: block; }
+  .zs-tablewrap tr { border-bottom: 1px solid rgb(var(--zs-line)); padding: 6px 0; }
+  .zs-tablewrap tbody th { display: block; border-bottom: none; padding: 5px 16px; text-align: left; }
+  .zs-tablewrap td {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
+    border-bottom: none; padding-top: 5px; padding-bottom: 5px; text-align: right; overflow-wrap: anywhere;
+  }
+  .zs-tablewrap td::before {
+    content: attr(data-label); flex: none; text-align: left;
+    font-size: 12px; font-weight: 500; color: rgb(var(--zs-dim));
+  }
+  .zs-tablewrap td:not([data-label])::before { content: none; }
+  .zs-tablewrap td.zs-cell-empty { display: none; }
+  .zs-tablewrap td[colspan] { display: block; text-align: left; }
+  .zs-tablewrap td[colspan]::before { content: none; }
+}

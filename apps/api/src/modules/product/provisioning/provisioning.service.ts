@@ -39,8 +39,8 @@ export interface SignupResult {
  *
  * Signup is a single transaction (§62): user → email-verification token
  * → organization → OWNER membership (§61) → initial workspace → plan /
- * trial → quota policies → onboarding state. A failure anywhere leaves
- * NO half-created organization. Duplicate email/slug are safe,
+ * trial → onboarding state → quota policies → audit rows. A failure
+ * anywhere leaves NO half-created organization. Duplicate email/slug are safe,
  * non-enumerating conflicts (§63); reserved slugs are refused (§64).
  * Retrying a signup with the same email is idempotent in effect: it
  * conflicts cleanly and creates nothing twice (§84).
@@ -135,18 +135,21 @@ export class CustomerProvisioningService {
       await tx.organizationOnboarding.create({
         data: { organizationId: organization.id, status: "IN_PROGRESS", currentStep: "WELCOME", completedSteps: [] },
       });
+      // Quota policies and the audit rows belong to the same transaction
+      // (§62): written afterwards, a failure left a committed account with
+      // no limits and no ORGANIZATION_PROVISIONED record, and the retry
+      // then conflicted on the email (§63).
+      await this.quotas.materializePolicies(organization.id, (planVersion.quotas ?? {}) as Record<string, number | null>, "PLAN", tx);
+      await this.audit.record({
+        actorId: user.id, organizationId: organization.id, workspaceId: workspace.id,
+        action: "ORGANIZATION_PROVISIONED", resourceType: "Organization", resourceId: organization.id,
+        metadata: { planCode, mode, trial: Boolean(trial) },
+      }, tx);
+      if (trial) {
+        await this.audit.record({ actorId: user.id, organizationId: organization.id, action: "TRIAL_STARTED", resourceType: "ProductTrial", resourceId: trial.id }, tx);
+      }
       return { user, organization, workspace, trial };
     });
-
-    await this.quotas.materializePolicies(result.organization.id, (planVersion.quotas ?? {}) as Record<string, number | null>, "PLAN");
-    await this.audit.record({
-      actorId: result.user.id, organizationId: result.organization.id, workspaceId: result.workspace.id,
-      action: "ORGANIZATION_PROVISIONED", resourceType: "Organization", resourceId: result.organization.id,
-      metadata: { planCode, mode, trial: Boolean(result.trial) },
-    });
-    if (result.trial) {
-      await this.audit.record({ actorId: result.user.id, organizationId: result.organization.id, action: "TRIAL_STARTED", resourceType: "ProductTrial", resourceId: result.trial.id });
-    }
 
     return {
       user: { id: result.user.id, email: result.user.email, name: result.user.name, emailVerified: false },

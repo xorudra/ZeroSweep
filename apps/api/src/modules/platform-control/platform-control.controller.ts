@@ -206,6 +206,16 @@ export class PlatformControlController {
     return this.data.approveSupportSession(user.organizationId, id, user.id);
   }
 
+  /** Tenant-side inbox (§100–§103): an OWNER or ADMIN lists the support
+   *  sessions asked of THEIR organization, so a request can be seen
+   *  before it is approved. The organization is the caller's own; there
+   *  is deliberately no organizationId parameter. */
+  @Get("support-access/incoming")
+  @Roles("OWNER", "ADMIN")
+  async incomingSupportSessions(@CurrentUser() user: RequestUser) {
+    return { items: await this.data.listIncomingSupportSessions(user.organizationId) };
+  }
+
   @Post("support-access/:id/end")
   async endSupportSession(@CurrentUser() user: RequestUser, @Param("id") id: string) {
     await this.permissions.requirePlatformPermission(user, "MANAGE_SUPPORT_ACCESS");

@@ -115,15 +115,22 @@ export class PlatformControlDataService {
     if (!session) throw new NotFoundException("Support session not found.");
     if (session.status !== "PENDING_APPROVAL") throw new BadRequestException(`Support session is ${session.status}; only PENDING_APPROVAL can be approved.`);
     if (session.expiresAt < new Date()) throw new BadRequestException("Support session has already expired (§103).");
-    const updated = await (this.prisma as any).supportAccessSession.update({
-      where: { id: sessionId },
-      data: { status: "ACTIVE", tenantApproved: true, approvedById: approverId, startedAt: new Date() },
-    });
-    await this.audit.record({
-      actorId: approverId, organizationId, action: "SUPPORT_ACCESS_APPROVED",
-      resourceType: "SupportAccessSession", resourceId: sessionId, metadata: {},
-    });
-    return updated;
+    // The approval and its audit row commit together. If the audit write
+    // fails, the approval rolls back instead of leaving an ACTIVE session
+    // that has no audit record (§103/§225).
+    const approve = async (db: any) => {
+      const updated = await db.supportAccessSession.update({
+        where: { id: sessionId },
+        data: { status: "ACTIVE", tenantApproved: true, approvedById: approverId, startedAt: new Date() },
+      });
+      await this.audit.record({
+        actorId: approverId, organizationId, action: "SUPPORT_ACCESS_APPROVED",
+        resourceType: "SupportAccessSession", resourceId: sessionId, metadata: {},
+      }, db);
+      return updated;
+    };
+    const root = this.prisma as any;
+    return typeof root.$transaction === "function" ? root.$transaction(approve) : approve(root);
   }
 
   async endSupportSession(operatorId: string, sessionId: string): Promise<any> {
@@ -154,10 +161,42 @@ export class PlatformControlDataService {
     });
   }
 
-  /** §225: complete audit trail for support access in an organization. */
+  /** Tenant-side inbox (§100–§103): the support sessions asked of ONE
+   *  organization, behind its OWNER/ADMIN approval screen. The
+   *  organization always comes from the caller's membership, never from
+   *  a parameter the caller supplies — Prisma reads an undefined filter
+   *  as "no filter" and would hand back every tenant's sessions.
+   *  Operator and approver ids are resolved to names/emails so the
+   *  approver can see who is asking; metadata only, as everywhere on
+   *  this surface. */
+  async listIncomingSupportSessions(organizationId: string): Promise<any[]> {
+    if (!organizationId) throw new BadRequestException("organizationId is required.");
+    const sessions = await this.listSupportSessions(organizationId);
+    const ids = [...new Set(sessions.flatMap((s: any) => [s.operatorId, s.approvedById]).filter(Boolean))];
+    const users = ids.length
+      ? await (this.prisma as any).user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, email: true } })
+      : [];
+    const byId = new Map(users.map((u: any) => [u.id, { id: u.id, name: u.name, email: u.email }]));
+    return sessions.map((s: any) => ({
+      ...s,
+      operator: byId.get(s.operatorId) ?? null,
+      approvedBy: s.approvedById ? byId.get(s.approvedById) ?? null : null,
+    }));
+  }
+
+  /**
+   * §225: the audit trail for support access in ONE organization — its most
+   * recent 500 events, oldest first. Taking the first 500 in ascending order
+   * (as this did) hid the newest events, the ones an auditor looks for,
+   * as soon as an organization passed 500.
+   */
   async supportAuditTrail(organizationId: string): Promise<any[]> {
-    return (this.prisma as any).auditLog.findMany({
-      where: { organizationId, resourceType: "SupportAccessSession" }, orderBy: { createdAt: "asc" }, take: 500,
+    // Prisma reads `organizationId: undefined` as "no filter", which would
+    // hand back every tenant's support-access events.
+    if (!organizationId) throw new BadRequestException("organizationId is required.");
+    const newest = await (this.prisma as any).auditLog.findMany({
+      where: { organizationId, resourceType: "SupportAccessSession" }, orderBy: { createdAt: "desc" }, take: 500,
     });
+    return newest.reverse();
   }
 }

@@ -4,6 +4,13 @@ import { z } from "zod";
  *  (the platform's standard §227 error shape) — the client-portal 500-on-
  *  malformed-body class of bug (RC1-M1) must not recur here. */
 
+/** Bounds that match the database columns, so an out-of-range value is a
+ *  400 from the validator instead of a 500 from the database. Quota limits
+ *  and invoice amounts are DOUBLE PRECISION (exact for whole numbers up to
+ *  2^53 − 1); a plan entitlement's limit is a 32-bit INTEGER. */
+const WHOLE_NUMBER = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
+const INT32_MAX = 2_147_483_647;
+
 export const signupSchema = z.object({
   name: z.string().min(1).max(120),
   email: z.string().email().max(254),
@@ -28,17 +35,17 @@ export const createPlanSchema = z.object({
   entitlements: z.array(z.object({
     featureKey: z.string().min(1).max(64),
     enabled: z.boolean(),
-    limit: z.number().int().nullable().optional(),
+    limit: z.number().int().min(0).max(INT32_MAX).nullable().optional(),
     configuration: z.record(z.unknown()).optional(),
   })).max(64),
-  quotas: z.record(z.number().int().nullable()).optional(),
+  quotas: z.record(WHOLE_NUMBER.nullable()).optional(),
 });
 
 export const updatePlanSchema = z.object({
   name: z.string().min(1).max(160).optional(),
   description: z.string().max(1000).optional(),
   entitlements: createPlanSchema.shape.entitlements,
-  quotas: z.record(z.number().int().nullable()).optional(),
+  quotas: z.record(WHOLE_NUMBER.nullable()).optional(),
 });
 
 export const planStatusSchema = z.object({ status: z.enum(["DRAFT", "ACTIVE", "DEPRECATED", "RETIRED"]) });
@@ -60,7 +67,7 @@ export const cancelSubscriptionSchema = z.object({ atPeriodEnd: z.boolean().defa
 export const quotaOverrideSchema = z.object({
   organizationId: z.string().uuid(),
   metric: z.string().min(1).max(64),
-  newLimit: z.number().int().min(0),
+  newLimit: WHOLE_NUMBER,
   reason: z.string().min(3).max(500),
   expiresAt: z.string().datetime().nullable().optional(),
 });
@@ -79,7 +86,7 @@ export const manualInvoiceSchema = z.object({
   externalInvoiceId: z.string().min(1).max(200),
   status: z.string().min(1).max(64),
   currency: z.string().max(8).optional(),
-  amountCents: z.number().int().min(0).optional(),
+  amountCents: WHOLE_NUMBER.optional(),
   hostedInvoiceRef: z.string().max(500).optional(),
 });
 
