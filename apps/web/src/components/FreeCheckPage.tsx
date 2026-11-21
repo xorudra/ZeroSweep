@@ -142,7 +142,33 @@ export function FreeCheckPage() {
           </div>
 
           {phase === "idle" && (
-            <div className="rc-empty">Nothing here yet. Run a scan above and the real result fills this card.</div>
+            <>
+              <div className="score-row">
+                <div className="score-block">
+                  <div className="score-line">
+                    <span className="score-num">0</span>
+                    <span className="grade">Grade –</span>
+                  </div>
+                  <div className="score-cap">/ 100 security score</div>
+                  <div className="score-cap">Run a scan above and the real result fills this card.</div>
+                </div>
+              </div>
+              <div className="rc-stats">
+                <div><div className="n">0</div><div className="l">PASSED</div></div>
+                <div><div className="n">0</div><div className="l">NEED ATTENTION</div></div>
+                <div><div className="n">0</div><div className="l">SKIPPED</div></div>
+                <div><div className="n">42</div><div className="l">CHECKS TOTAL</div></div>
+              </div>
+              {[0, 1, 2].map((i) => (
+                <div key={i} className={i === 0 ? "finding first" : "finding"}>
+                  <div className="f-name">
+                    —
+                    <small>—</small>
+                  </div>
+                  <span className="chip soft">—</span>
+                </div>
+              ))}
+            </>
           )}
           {phase === "scanning" && (
             <div className="rc-empty">Scanning {url} — probing 42 checks…</div>
