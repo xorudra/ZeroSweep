@@ -88,7 +88,7 @@ export function FreeCheckPage() {
           </h1>
           <p className="sub">
             42 surface checks on any public website. No account, no ownership
-            proof — results in about a minute, with a full report.
+            proof — results in about a minute, right here.
           </p>
           <form
             className="scanbar"
@@ -131,7 +131,7 @@ export function FreeCheckPage() {
             <div className="stat"><div className="n">42</div><div className="l">CHECKS</div></div>
             <div className="stat"><div className="n">~1 min</div><div className="l">PER SCAN</div></div>
             <div className="stat"><div className="n">8</div><div className="l">SCAN TYPES</div></div>
-            <div className="stat"><div className="n">FULL</div><div className="l">REPORT</div></div>
+            <div className="stat"><div className="n">FREE</div><div className="l">NO SIGNUP</div></div>
           </div>
         </div>
 
@@ -187,10 +187,6 @@ export function FreeCheckPage() {
                   <span className={`chip ${SEV_CLASS[f.severity] || "soft"}`}>{f.label}</span>
                 </div>
               ))}
-              <form className="rc-report" action="/scan" method="post">
-                <input type="hidden" name="url" value={result.url} />
-                <button type="submit">Full report</button>
-              </form>
             </>
           )}
         </div>
