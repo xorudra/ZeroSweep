@@ -40,7 +40,8 @@
 .fc .rc-stats .l { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 9.5px; letter-spacing: 0.12em; color: #6d6a61; margin-top: 3px; }
 .fc .rc-report { margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(11,11,12,0.08); }
 .fc .rc-report button { background: #0b0b0c; color: #fff; border: 0; border-radius: 999px; font-size: 13px; font-weight: 700; padding: 11px 20px; cursor: pointer; min-height: 44px; }
-.fc .stats { display: flex; gap: 34px; margin-top: auto; padding-top: 34px; flex-wrap: wrap; }
+.fc .stats { display: flex; gap: 34px; margin-top: auto; padding-top: 34px; flex-wrap: wrap; justify-content: center; }
+.fc .stat { text-align: center; }
 .fc .stat .n { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; color: #fff; }
 .fc .stat .l { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; letter-spacing: 0.12em; color: #9a978c; margin-top: 4px; }
 .fc .card { background: linear-gradient(160deg, rgba(250,248,243,0.97), rgba(250,248,243,0.90)); color: #0b0b0c; border-radius: 24px; padding: 28px 30px 18px; box-shadow: 0 30px 80px rgba(0,0,0,0.55); }
