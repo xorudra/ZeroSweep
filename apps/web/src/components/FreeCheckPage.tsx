@@ -32,7 +32,7 @@ const SEV_CLASS: Record<string, string> = {
 type Finding = { title: string; key: string; severity: string; label: string };
 type ScanResult = {
   url: string; score: number; grade: string; complete: boolean;
-  skipped: number; total: number; passed: number; failed: number;
+  skipped: number; na: number; total: number; passed: number; failed: number;
   findings: Finding[];
 };
 
@@ -87,7 +87,7 @@ export function FreeCheckPage() {
             <em>Completely free.</em>
           </h1>
           <p className="sub">
-            39 surface checks on any public website. No account, no ownership
+            42 surface checks on any public website. No account, no ownership
             proof — results in about a minute, with a proof-of-concept report.
           </p>
           <form
@@ -119,7 +119,7 @@ export function FreeCheckPage() {
           {phase === "scanning" && (
             <div className="spin">
               <div className="bar"><i /></div>
-              <p>$ siteguard scan --target … probing 39 checks, about 30 seconds</p>
+              <p>$ siteguard scan --target … probing 42 checks, about 30 seconds</p>
             </div>
           )}
           <div className="micro">
@@ -128,7 +128,7 @@ export function FreeCheckPage() {
             <span className="seg">SCORE 0–100</span><span className="sep">·</span><span className="seg">GRADE A–F</span>
           </div>
           <div className="stats">
-            <div className="stat"><div className="n">39</div><div className="l">CHECKS</div></div>
+            <div className="stat"><div className="n">42</div><div className="l">CHECKS</div></div>
             <div className="stat"><div className="n">~1 min</div><div className="l">PER SCAN</div></div>
             <div className="stat"><div className="n">100+</div><div className="l">DEEP TOOLS</div></div>
             <div className="stat"><div className="n">POC</div><div className="l">REPORT INCLUDED</div></div>
@@ -146,7 +146,7 @@ export function FreeCheckPage() {
             <div className="rc-empty">Nothing here yet. Run a scan above and the real result fills this card.</div>
           )}
           {phase === "scanning" && (
-            <div className="rc-empty">Scanning {url} — probing 39 checks…</div>
+            <div className="rc-empty">Scanning {url} — probing 42 checks…</div>
           )}
           {phase === "error" && <div className="rc-error" role="alert">{error}</div>}
 
@@ -161,6 +161,9 @@ export function FreeCheckPage() {
                   <div className="score-cap">/ 100 security score</div>
                   {!result.complete && (
                     <div className="score-cap">partial scan, {result.skipped} checks skipped</div>
+                  )}
+                  {result.complete && result.na > 0 && (
+                    <div className="score-cap">full scan · {result.na} checks don&rsquo;t apply to this site</div>
                   )}
                 </div>
               </div>
