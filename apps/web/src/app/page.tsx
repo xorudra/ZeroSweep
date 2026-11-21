@@ -4,15 +4,18 @@ import Link from "next/link";
 import { Card, EmptyState } from "@zerosweep/ui";
 import { FindingsOverview } from "@/components/FindingsOverview";
 import { useAuth } from "@/lib/auth";
-import { LandingPage } from "@/components/LandingPage";
+import { FreeCheckPage } from "@/components/FreeCheckPage";
 
 /**
  * Home — two faces, decided by the middleware's server verdict (via
  * AuthProvider) so the first paint is already the right page:
  * signed-in visitors get the Overview below; signed-out visitors get
- * the public landing (v7 preview, owner-approved 2026-11-06). While
- * the verdict is still pending (middleware fail-open only), a plain
- * dark blank — no spinner, no flash of the wrong page.
+ * the free-check page (owner order 2026-11-21, replacing the v7 public
+ * landing; the landing is backed up in the 2026-11-21 snapshot and its
+ * component is kept in the repo — restore by pointing this branch back
+ * at <LandingPage />). While the verdict is still pending (middleware
+ * fail-open only), a plain dark blank — no spinner, no flash of the
+ * wrong page.
  */
 
 /**
@@ -125,6 +128,6 @@ function Overview() {
 export default function HomePage() {
   const { ready, authenticated } = useAuth();
   if (!ready) return <div aria-hidden className="min-h-screen bg-[#0B0B0C]" />;
-  if (!authenticated) return <LandingPage />;
+  if (!authenticated) return <FreeCheckPage />;
   return <Overview />;
 }
