@@ -130,7 +130,7 @@ export function FreeCheckPage() {
           <div className="stats">
             <div className="stat"><div className="n">42</div><div className="l">CHECKS</div></div>
             <div className="stat"><div className="n">~1 min</div><div className="l">PER SCAN</div></div>
-            <div className="stat"><div className="n">100+</div><div className="l">DEEP TOOLS</div></div>
+            <div className="stat"><div className="n">8</div><div className="l">SCAN TYPES</div></div>
             <div className="stat"><div className="n">FULL</div><div className="l">REPORT</div></div>
           </div>
         </div>
@@ -205,15 +205,15 @@ export function FreeCheckPage() {
             <b>{result.url}</b> — {result.findings.length} issue
             {result.findings.length === 1 ? "" : "s"}, nothing touched, nothing
             tested. The deep scan is allowed to knock: <b>logins, APIs,
-            uploads, injection points, forgotten subdomains.</b> 100+ tools,
-            and every finding comes with proof it is real.
+            uploads, injection points, forgotten subdomains.</b> It runs
+            the full deep suite, and every finding comes with proof it is real.
           </p>
         ) : (
           <p>
             The free scan looks from the outside — nothing touched, nothing
             tested. The deep scan is allowed to knock: <b>logins, APIs,
-            uploads, injection points, forgotten subdomains.</b> 100+ tools,
-            and every finding comes with proof it is real.
+            uploads, injection points, forgotten subdomains.</b> It runs
+            the full deep suite, and every finding comes with proof it is real.
           </p>
         )}
         <div className="ticks">

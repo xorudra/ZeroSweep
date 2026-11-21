@@ -42,7 +42,7 @@ export function LandingPage() {
           <br />
           before attackers do.
         </h1>
-        <p className="sub">GUI-first vulnerability testing across 100+ tools. Scans run only on targets you own and approve — no exceptions, no noise.</p>
+        <p className="sub">GUI-first vulnerability testing across web, API, network, cloud, container and code. Scans run only on targets you own and approve — no exceptions, no noise.</p>
         <div className="ctas">
           <Link className="cta-fill" href="/login">Run the free check</Link>
           <a className="cta-ghost" href="#how">See how it works</a>
@@ -70,7 +70,7 @@ export function LandingPage() {
 
         <div className="card">
           <div className="label"><i />Live scans</div>
-          <div className="scan"><div className="s-top"><div className="f-name">Web comprehensive<small>zerosweep.io · 100+ tools</small></div><span className="chip crit">Running</span></div><div className="progress"><i style={{ width: "72%" }} /></div></div>
+          <div className="scan"><div className="s-top"><div className="f-name">Web comprehensive<small>zerosweep.io · full suite</small></div><span className="chip crit">Running</span></div><div className="progress"><i style={{ width: "72%" }} /></div></div>
           <div className="scan"><div className="s-top"><div className="f-name">Network sweep<small>10.0.0.0/24 · Ports + services</small></div><span className="chip crit">Running</span></div><div className="progress"><i style={{ width: "45%" }} /></div></div>
           <div className="scan"><div className="s-top"><div className="f-name">Cloud config<small>AWS prod · Misconfig check</small></div><span className="chip high">Done</span></div><div className="progress"><i style={{ width: "100%" }} /></div></div>
           <div className="scan"><div className="s-top"><div className="f-name">Code review<small>api-service · SAST</small></div><span className="chip med">Queued</span></div><div className="progress"><i style={{ width: "0%" }} /></div></div>
@@ -78,7 +78,7 @@ export function LandingPage() {
       </div>
 
       <div className="stats">
-        <div className="stat"><b>100+</b><span>Security tools</span></div>
+        <div className="stat"><b>8</b><span>Scan types</span></div>
         <div className="stat"><b>40/40</b><span>Phases shipped</span></div>
         <div className="stat"><b>Invite-only</b><span>Access</span></div>
         <div className="stat"><b>Verified only</b><span>Targets scanned</span></div>
@@ -88,7 +88,7 @@ export function LandingPage() {
         <h2>Built for real assessments</h2>
         <div className="feat-grid">
           <div className="feat"><span className="mark" /><b>Verified targets only</b><p>Every scan starts with proof you own the target and a recorded approval. Unverified targets are refused.</p></div>
-          <div className="feat"><span className="mark" /><b>100+ tools, one report</b><p>Web, network, cloud, containers and code — normalized into a single findings view you can act on.</p></div>
+          <div className="feat"><span className="mark" /><b>Every scan type, one report</b><p>Web, network, cloud, containers and code — normalized into a single findings view you can act on.</p></div>
           <div className="feat"><span className="mark" /><b>Findings, not noise</b><p>Candidates are candidates until verified. No placeholder vulnerabilities, no inflated counts.</p></div>
         </div>
       </div>
