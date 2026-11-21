@@ -88,7 +88,7 @@ export function FreeCheckPage() {
           </h1>
           <p className="sub">
             42 surface checks on any public website. No account, no ownership
-            proof — results in about a minute, with a proof-of-concept report.
+            proof — results in about a minute, with a full report.
           </p>
           <form
             className="scanbar"
@@ -131,7 +131,7 @@ export function FreeCheckPage() {
             <div className="stat"><div className="n">42</div><div className="l">CHECKS</div></div>
             <div className="stat"><div className="n">~1 min</div><div className="l">PER SCAN</div></div>
             <div className="stat"><div className="n">100+</div><div className="l">DEEP TOOLS</div></div>
-            <div className="stat"><div className="n">POC</div><div className="l">REPORT INCLUDED</div></div>
+            <div className="stat"><div className="n">FULL</div><div className="l">REPORT</div></div>
           </div>
         </div>
 
@@ -189,7 +189,7 @@ export function FreeCheckPage() {
               ))}
               <form className="rc-report" action="/scan" method="post">
                 <input type="hidden" name="url" value={result.url} />
-                <button type="submit">Full report + proof of concept</button>
+                <button type="submit">Full report</button>
               </form>
             </>
           )}
@@ -197,15 +197,32 @@ export function FreeCheckPage() {
       </div>
 
       <div className="deep">
-        <div>
-          <h2>Want the deep scan?</h2>
+        <div className="kicker">Deep scan · Invite only</div>
+        <h2>This was only the surface.</h2>
+        {phase === "done" && result ? (
           <p>
-            Steps 1 to 5 inside ZeroSweep: add your target, verify it is yours,
-            approve the plan, run 100+ tools, get findings with proof of
-            concept. That is the paid scan.
+            You just saw what a free look from the outside finds on{" "}
+            <b>{result.url}</b> — {result.findings.length} issue
+            {result.findings.length === 1 ? "" : "s"}, nothing touched, nothing
+            tested. The deep scan is allowed to knock: <b>logins, APIs,
+            uploads, injection points, forgotten subdomains.</b> 100+ tools,
+            and every finding comes with proof it is real.
           </p>
+        ) : (
+          <p>
+            The free scan looks from the outside — nothing touched, nothing
+            tested. The deep scan is allowed to knock: <b>logins, APIs,
+            uploads, injection points, forgotten subdomains.</b> 100+ tools,
+            and every finding comes with proof it is real.
+          </p>
+        )}
+        <div className="ticks">
+          <div className="tick"><span className="box">✓</span><span><b>Proof, not warnings</b> — each deep finding ships a working proof of concept</span></div>
+          <div className="tick"><span className="box">✓</span><span><b>The blind spots get covered</b> — the test categories this free scan is not allowed to run</span></div>
+          <div className="tick"><span className="box">✓</span><span><b>Reviewed by hand</b> — deep scans run only on a site you verify as yours</span></div>
         </div>
-        <Link className="btn-dark" href="/invite">Sign up for ZeroSweep</Link>
+        <Link className="btn-dark" href="/invite">Get the deep scan</Link>
+        <div className="small">Invite-only · Paid · Your free result stays yours either way</div>
       </div>
 
       <footer className="foot">
