@@ -87,7 +87,7 @@ export function FreeCheckPage() {
             <em>Completely free.</em>
           </h1>
           <p className="sub">
-            42 surface checks on any public website. No account, no ownership
+            40+ surface checks on any public website. No account, no ownership
             proof — results in about a minute, right here.
           </p>
           <form
@@ -119,7 +119,7 @@ export function FreeCheckPage() {
           {phase === "scanning" && (
             <div className="spin">
               <div className="bar"><i /></div>
-              <p>$ siteguard scan --target … probing 42 checks, about 30 seconds</p>
+              <p>$ siteguard scan --target … probing 40+ checks, about 30 seconds</p>
             </div>
           )}
           <div className="micro">
@@ -128,7 +128,7 @@ export function FreeCheckPage() {
             <span className="seg">SCORE 0–100</span><span className="sep">·</span><span className="seg">GRADE A–F</span>
           </div>
           <div className="stats">
-            <div className="stat"><div className="n">42</div><div className="l">CHECKS</div></div>
+            <div className="stat"><div className="n">40+</div><div className="l">CHECKS</div></div>
             <div className="stat"><div className="n">~1 min</div><div className="l">PER SCAN</div></div>
             <div className="stat"><div className="n">8</div><div className="l">SCAN TYPES</div></div>
           </div>
@@ -157,7 +157,7 @@ export function FreeCheckPage() {
                 <div><div className="n">0</div><div className="l">PASSED</div></div>
                 <div><div className="n">0</div><div className="l">NEED ATTENTION</div></div>
                 <div><div className="n">0</div><div className="l">SKIPPED</div></div>
-                <div><div className="n">42</div><div className="l">CHECKS TOTAL</div></div>
+                <div><div className="n">40+</div><div className="l">CHECKS TOTAL</div></div>
               </div>
               {[0, 1, 2].map((i) => (
                 <div key={i} className={i === 0 ? "finding first" : "finding"}>
@@ -171,7 +171,7 @@ export function FreeCheckPage() {
             </>
           )}
           {phase === "scanning" && (
-            <div className="rc-empty">Scanning {url} — probing 42 checks…</div>
+            <div className="rc-empty">Scanning {url} — probing 40+ checks…</div>
           )}
           {phase === "error" && <div className="rc-error" role="alert">{error}</div>}
 
