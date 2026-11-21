@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import "./freecheck.css";
 
@@ -8,35 +8,62 @@ import "./freecheck.css";
  * Free-check home — the public face of ZeroSweep for signed-out visitors
  * (owner order 2026-11-21: "replace ZeroSweep page with this", with a
  * backup of the replaced page taken first). This is the SiteGuard free
- * check wearing ZeroSweep's look: the scan form posts to SiteGuard's
- * /scan endpoint, which runs the 39 passive checks and returns the
- * report on SiteGuard's domain. The deep scan stays inside ZeroSweep
+ * check — since the 2026-11-21 merge it is ZeroSweep's own Free Scan:
+ * the engine serves /api/scan, /scan and /poc on this same domain. The
+ * result card starts BLANK (owner order 2026-11-21: "this should be
+ * blank, only get filled with details of scan") and fills with the REAL
+ * scan result — no sample data anywhere. The full report + PoC stay
+ * behind the classic /scan POST; the deep scan stays inside ZeroSweep
  * (sign up -> /invite). The previous v7 landing (LandingPage.tsx) is
  * kept in the repo and in the 2026-11-21 backup snapshot; restoring it
  * is a one-line change in app/page.tsx.
- *
- * The sample card is illustrative UI, labelled SAMPLE RESULT — it is
- * not live data, same honesty rule as the old landing's cards.
  */
-const SITEGUARD_SCAN = "https://siteguardapp.duckdns.org/scan";
+// Merged (owner order 2026-11-21): SiteGuard is now ZeroSweep's Free
+// Scan — its engine serves these paths on THIS domain, so every call
+// below is same-origin. There is no SiteGuard domain anymore.
 
-const SAMPLE_FINDINGS = [
-  { name: "Database readable by the public", id: "db.public-access · Database", chip: "Fix now", kind: "crit" },
-  { name: "Privacy policy page missing", id: "legal.privacy-missing · Legal", chip: "Should fix", kind: "warn" },
-  { name: "Missing CSP header", id: "headers.csp · Headers", chip: "Medium", kind: "soft" },
-  { name: "TLS 1.0 still enabled", id: "tls.versions · TLS", chip: "Low", kind: "soft" },
-  { name: "Admin key leaked in page source", id: "keys.leaked · Keys", chip: "Fix now", kind: "crit" },
-  { name: "Cookies missing Secure flag", id: "cookies.secure · Cookies", chip: "Medium", kind: "soft" },
-] as const;
+const GRADE_COLORS: Record<string, string> = {
+  A: "#22a06b", B: "#65a30d", C: "#ca8a04", D: "#ea580c", F: "#dc2626",
+};
+const SEV_CLASS: Record<string, string> = {
+  high: "crit", medium: "warn", low: "soft", info: "soft",
+};
+
+type Finding = { title: string; key: string; severity: string; label: string };
+type ScanResult = {
+  url: string; score: number; grade: string; complete: boolean;
+  skipped: number; total: number; passed: number; failed: number;
+  findings: Finding[];
+};
 
 export function FreeCheckPage() {
   const [url, setUrl] = useState("");
-  const [scanning, setScanning] = useState(false);
-  const formRef = useRef<HTMLFormElement>(null);
+  const [phase, setPhase] = useState<"idle" | "scanning" | "done" | "error">("idle");
+  const [result, setResult] = useState<ScanResult | null>(null);
+  const [error, setError] = useState("");
 
-  const tryOne = (u: string) => {
-    setUrl(u);
-    formRef.current?.requestSubmit();
+  const runScan = async (target: string) => {
+    const u = target.trim();
+    if (!u) {
+      setError("Please enter a website address.");
+      setPhase("error");
+      return;
+    }
+    setPhase("scanning");
+    setError("");
+    try {
+      const body = new URLSearchParams();
+      body.set("url", u);
+      const r = await fetch("/api/scan", { method: "POST", body });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || "Scan failed.");
+      setResult(j as ScanResult);
+      setPhase("done");
+    } catch (e) {
+      setError(e instanceof Error ? e.message
+        : "Could not scan that site — check the address and try again.");
+      setPhase("error");
+    }
   };
 
   return (
@@ -53,7 +80,7 @@ export function FreeCheckPage() {
 
       <div className="wrap">
         <div className="intro">
-          <div className="kicker">FREE CHECK · POWERED BY SITEGUARD</div>
+          <div className="kicker">FREE SCAN · BY ZEROSWEEP</div>
           <h1>
             Check any website.
             <br />
@@ -65,10 +92,9 @@ export function FreeCheckPage() {
           </p>
           <form
             className="scanbar"
-            action={SITEGUARD_SCAN}
+            action="/scan"
             method="post"
-            ref={formRef}
-            onSubmit={() => setScanning(true)}
+            onSubmit={(e) => { e.preventDefault(); runScan(url); }}
           >
             <input
               name="url"
@@ -80,26 +106,26 @@ export function FreeCheckPage() {
               value={url}
               onChange={(e) => setUrl(e.target.value)}
             />
-            <button type="submit" disabled={scanning}>
-              {scanning ? "Scanning…" : "Scan free"}
+            <button type="submit" disabled={phase === "scanning"}>
+              {phase === "scanning" ? "Scanning…" : "Scan free"}
             </button>
           </form>
           <div className="chips">
             <span>Try one:</span>
-            <button type="button" onClick={() => tryOne("example.com")}>example.com</button>
-            <button type="button" onClick={() => tryOne("github.com")}>github.com</button>
-            <button type="button" onClick={() => tryOne("wikipedia.org")}>wikipedia.org</button>
+            <button type="button" onClick={() => { setUrl("example.com"); runScan("example.com"); }}>example.com</button>
+            <button type="button" onClick={() => { setUrl("github.com"); runScan("github.com"); }}>github.com</button>
+            <button type="button" onClick={() => { setUrl("wikipedia.org"); runScan("wikipedia.org"); }}>wikipedia.org</button>
           </div>
-          {scanning && (
+          {phase === "scanning" && (
             <div className="spin">
               <div className="bar"><i /></div>
               <p>$ siteguard scan --target … probing 39 checks, about 30 seconds</p>
             </div>
           )}
           <div className="micro">
-            PASSIVE ONLY &nbsp;·&nbsp; SSRF-GUARDED &nbsp;·&nbsp; 10 SCANS/HR PER IP
+            <span className="seg">PASSIVE ONLY</span><span className="sep">·</span><span className="seg">SSRF-GUARDED</span><span className="sep">·</span><span className="seg">10 SCANS/HR PER IP</span>
             <br />
-            SCORE 0–100 &nbsp;·&nbsp; GRADE A–F
+            <span className="seg">SCORE 0–100</span><span className="sep">·</span><span className="seg">GRADE A–F</span>
           </div>
           <div className="stats">
             <div className="stat"><div className="n">39</div><div className="l">CHECKS</div></div>
@@ -109,33 +135,61 @@ export function FreeCheckPage() {
           </div>
         </div>
 
-        <div className="card">
+        <div className="card" aria-live="polite">
           <div className="sample-head">
-            <span className="t">SAMPLE RESULT</span>
-            <span className="u">example.com</span>
-            <span className="chip-dark">SURFACE ONLY</span>
+            <span className="t">SCAN RESULT</span>
+            {phase === "done" && result && <span className="u">{result.url}</span>}
+            {phase === "done" && <span className="chip-dark">SURFACE ONLY</span>}
           </div>
-          <div className="score-row">
-            <div className="score-block">
-              <div className="score-line">
-                <span className="score-num">50</span>
-                <span className="grade">Grade F</span>
+
+          {phase === "idle" && (
+            <div className="rc-empty">Nothing here yet. Run a scan above and the real result fills this card.</div>
+          )}
+          {phase === "scanning" && (
+            <div className="rc-empty">Scanning {url} — probing 39 checks…</div>
+          )}
+          {phase === "error" && <div className="rc-error" role="alert">{error}</div>}
+
+          {phase === "done" && result && (
+            <>
+              <div className="score-row">
+                <div className="score-block">
+                  <div className="score-line">
+                    <span className="score-num" style={{ color: GRADE_COLORS[result.grade] || "#0b0b0c" }}>{result.score}</span>
+                    <span className="grade">Grade {result.grade}</span>
+                  </div>
+                  <div className="score-cap">/ 100 security score</div>
+                  {!result.complete && (
+                    <div className="score-cap">partial scan, {result.skipped} checks skipped</div>
+                  )}
+                </div>
               </div>
-              <div className="score-cap">/ 100 security score</div>
-            </div>
-            <svg className="spark" width="180" height="44" viewBox="0 0 180 44" fill="none" aria-hidden="true">
-              <polyline points="0,36 24,31 48,34 72,26 96,29 120,20 144,24 168,14 179,16" stroke="#0b0b0c" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </div>
-          {SAMPLE_FINDINGS.map((f, i) => (
-            <div key={f.id} className={i === 0 ? "finding first" : "finding"}>
-              <div className="f-name">
-                {f.name}
-                <small>{f.id}</small>
+              <div className="rc-stats">
+                <div><div className="n">{result.passed}</div><div className="l">PASSED</div></div>
+                <div><div className="n">{result.failed}</div><div className="l">NEED ATTENTION</div></div>
+                <div><div className="n">{result.skipped}</div><div className="l">SKIPPED</div></div>
+                <div><div className="n">{result.total}</div><div className="l">CHECKS TOTAL</div></div>
               </div>
-              <span className={`chip ${f.kind}`}>{f.chip}</span>
-            </div>
-          ))}
+              {result.findings.length === 0 && (
+                <div className="finding first">
+                  <div className="f-name">No problems found in the surface checks.</div>
+                </div>
+              )}
+              {result.findings.map((f, i) => (
+                <div key={f.key} className={i === 0 ? "finding first" : "finding"}>
+                  <div className="f-name">
+                    {f.title}
+                    <small>{f.key}</small>
+                  </div>
+                  <span className={`chip ${SEV_CLASS[f.severity] || "soft"}`}>{f.label}</span>
+                </div>
+              ))}
+              <form className="rc-report" action="/scan" method="post">
+                <input type="hidden" name="url" value={result.url} />
+                <button type="submit">Full report + proof of concept</button>
+              </form>
+            </>
+          )}
         </div>
       </div>
 
@@ -152,7 +206,7 @@ export function FreeCheckPage() {
       </div>
 
       <footer className="foot">
-        Free check by SiteGuard · Deep scans run only on verified, approved targets
+        Free Scan by ZeroSweep · Deep scans run only on verified, approved targets
       </footer>
     </div>
   );
