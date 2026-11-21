@@ -79,6 +79,8 @@
   .fc .deep { margin: 20px 14px 0; flex-direction: column; align-items: flex-start; padding: 20px; }
   .fc .deep .btn-dark { margin-left: 0; }
   .fc .topbar { padding: 14px 14px 4px; }
+  .fc .chips { flex-wrap: nowrap; gap: 6px; font-size: 12px; }
+  .fc .chips button { padding: 6px 10px; font-size: 11px; white-space: nowrap; }
   .fc .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 18px; padding-top: 0; }
   .fc .stat .n { font-size: 20px; }
   .fc .stat .l { font-size: 9px; margin-top: 3px; }
