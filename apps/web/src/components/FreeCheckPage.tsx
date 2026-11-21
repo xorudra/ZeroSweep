@@ -80,11 +80,11 @@ export function FreeCheckPage() {
 
       <div className="wrap">
         <div className="intro">
-          <div className="kicker">SURFACE SCAN · BY ZEROSWEEP</div>
+          <div className="kicker">FREE SCAN · BY ZEROSWEEP</div>
           <h1>
             Check any website.
             <br />
-            <em>No signup needed.</em>
+            <em>Completely free.</em>
           </h1>
           <p className="sub">
             42 surface checks on any public website. No account, no ownership
@@ -107,7 +107,7 @@ export function FreeCheckPage() {
               onChange={(e) => setUrl(e.target.value)}
             />
             <button type="submit" disabled={phase === "scanning"}>
-              {phase === "scanning" ? "Scanning…" : "Scan now"}
+              {phase === "scanning" ? "Scanning…" : "Scan free"}
             </button>
           </form>
           <div className="chips">
@@ -131,7 +131,6 @@ export function FreeCheckPage() {
             <div className="stat"><div className="n">42</div><div className="l">CHECKS</div></div>
             <div className="stat"><div className="n">~1 min</div><div className="l">PER SCAN</div></div>
             <div className="stat"><div className="n">8</div><div className="l">SCAN TYPES</div></div>
-            <div className="stat"><div className="n">NO</div><div className="l">SIGNUP NEEDED</div></div>
           </div>
         </div>
 
@@ -197,7 +196,7 @@ export function FreeCheckPage() {
         <h2>This was only the surface.</h2>
         {phase === "done" && result ? (
           <p>
-            You just saw what a look from the outside finds on{" "}
+            You just saw what a free look from the outside finds on{" "}
             <b>{result.url}</b> — {result.findings.length} issue
             {result.findings.length === 1 ? "" : "s"}, nothing touched, nothing
             tested. The deep scan is allowed to knock: <b>logins, APIs,
@@ -206,7 +205,7 @@ export function FreeCheckPage() {
           </p>
         ) : (
           <p>
-            This scan looks from the outside — nothing touched, nothing
+            The free scan looks from the outside — nothing touched, nothing
             tested. The deep scan is allowed to knock: <b>logins, APIs,
             uploads, injection points, forgotten subdomains.</b> It runs
             the full deep suite, and every finding comes with proof it is real.
@@ -214,15 +213,15 @@ export function FreeCheckPage() {
         )}
         <div className="ticks">
           <div className="tick"><span className="box">✓</span><span><b>Proof, not warnings</b> — each deep finding ships a working proof of concept</span></div>
-          <div className="tick"><span className="box">✓</span><span><b>The blind spots get covered</b> — the test categories this surface scan is not allowed to run</span></div>
+          <div className="tick"><span className="box">✓</span><span><b>The blind spots get covered</b> — the test categories this free scan is not allowed to run</span></div>
           <div className="tick"><span className="box">✓</span><span><b>Reviewed by hand</b> — deep scans run only on a site you verify as yours</span></div>
         </div>
         <Link className="btn-dark" href="/invite">Get the deep scan</Link>
-        <div className="small">Invite-only · Paid · Your result stays yours either way</div>
+        <div className="small">Invite-only · Paid · Your free result stays yours either way</div>
       </div>
 
       <footer className="foot">
-        Surface scan by ZeroSweep · Deep scans run only on verified, approved targets
+        Free Scan by ZeroSweep · Deep scans run only on verified, approved targets
       </footer>
     </div>
   );
