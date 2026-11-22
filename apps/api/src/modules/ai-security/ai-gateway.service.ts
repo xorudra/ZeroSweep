@@ -4,6 +4,7 @@ import {
   type AiToolDefinition,
 } from "@zerosweep/security-sdk";
 import { PRISMA, type PrismaClientLike } from "../../prisma/prisma.module";
+import { IntelDatabaseService } from "../../prisma/intel-database.service";
 import { AuditService } from "../audit/audit.service";
 import type { RequestUser } from "../../common/decorators/auth.decorators";
 import { aiPermissionsHeld, requireAiPermission } from "./permissions";
@@ -43,11 +44,15 @@ const PROPOSAL_ACTION_BY_TOOL: Record<string, string> = {
  */
 @Injectable()
 export class AiGatewayService {
+  private readonly intelDb: IntelDatabaseService;
   constructor(
     @Inject(PRISMA) private readonly prisma: PrismaClientLike,
     private readonly audit: AuditService,
     private readonly contexts: AiContextService,
-  ) {}
+    intelDb?: IntelDatabaseService,
+  ) {
+    this.intelDb = intelDb ?? new IntelDatabaseService(prisma);
+  }
 
   catalog(user: RequestUser): AiToolDefinition[] {
     requireAiPermission(user, "USE_AI_COPILOT");
@@ -210,10 +215,11 @@ export class AiGatewayService {
       }
       case "getCveIntel": {
         const cveId = (str("cveId") ?? "").toUpperCase();
+        const intel = await this.intelDb.intel();
         const [rec, epss, kev] = await Promise.all([
-          this.prisma.cveRecord.findFirst({ where: { cveId } }),
-          this.prisma.epssRecord.findFirst({ where: { cveId }, orderBy: { date: "desc" } }),
-          this.prisma.kevRecord.findFirst({ where: { cveId } }),
+          intel.cveRecord.findFirst({ where: { cveId } }),
+          intel.epssRecord.findFirst({ where: { cveId }, orderBy: { date: "desc" } }),
+          intel.kevRecord.findFirst({ where: { cveId } }),
         ]);
         if (!rec && !epss && !kev) {
           return { intel: null, datasetStatus: "NO_RECORD", note: `no intelligence record for ${cveId} in the local dataset — the copilot must not invent one (§67/§68)` };

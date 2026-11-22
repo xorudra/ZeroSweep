@@ -3,6 +3,7 @@ import {
   filterRetrievalCandidates, type AiRetrievalCandidate, type AiRetrievalSourceType,
 } from "@zerosweep/security-sdk";
 import { PRISMA, type PrismaClientLike } from "../../prisma/prisma.module";
+import { IntelDatabaseService } from "../../prisma/intel-database.service";
 import { AuditService } from "../audit/audit.service";
 import type { RequestUser } from "../../common/decorators/auth.decorators";
 import { aiPermissionsHeld, requireAiPermission } from "./permissions";
@@ -20,10 +21,14 @@ import { aiPermissionsHeld, requireAiPermission } from "./permissions";
  */
 @Injectable()
 export class AiRetrievalService {
+  private readonly intelDb: IntelDatabaseService;
   constructor(
     @Inject(PRISMA) private readonly prisma: PrismaClientLike,
     private readonly audit: AuditService,
-  ) {}
+    intelDb?: IntelDatabaseService,
+  ) {
+    this.intelDb = intelDb ?? new IntelDatabaseService(prisma);
+  }
 
   /** Which AI permission gates each retrieval source (§10). */
   private static SOURCE_PERMISSIONS: Partial<Record<AiRetrievalSourceType, string>> = {
@@ -116,9 +121,10 @@ export class AiRetrievalService {
     // the REQUESTER because the intel is attached through their own
     // finding — the intel rows themselves stay global reference data.
     if (want("VULNERABILITY_INTEL")) {
+      const intel = await this.intelDb.intel();
       const cves = [...new Set((findings as Record<string, unknown>[]).map((f) => f.cve).filter(Boolean))] as string[];
       for (const cveId of cves.slice(0, 25)) {
-        const rec = await this.prisma.cveRecord.findFirst({ where: { cveId } });
+        const rec = await intel.cveRecord.findFirst({ where: { cveId } });
         if (!rec) continue;
         candidates.push({
           sourceType: "VULNERABILITY_INTEL", sourceId: cveId, workspaceId, classification: "PUBLIC",

@@ -4,6 +4,7 @@ import {
   type AssetSnapshotEntry, type FindingSnapshotEntry, type IntelView,
 } from "@zerosweep/security-sdk";
 import { PRISMA, type PrismaClientLike } from "../../../prisma/prisma.module";
+import { IntelDatabaseService } from "../../../prisma/intel-database.service";
 import type { RequestUser } from "../../../common/decorators/auth.decorators";
 import { AuditService } from "../../audit/audit.service";
 import { requireContinuousPermission } from "../permissions";
@@ -19,11 +20,15 @@ import { SnapshotService } from "../snapshots/snapshot.service";
  */
 @Injectable()
 export class DriftService {
+  private readonly intelDb: IntelDatabaseService;
   constructor(
     @Inject(PRISMA) private readonly prisma: PrismaClientLike,
     private readonly audit: AuditService,
     private readonly snapshots: SnapshotService,
-  ) {}
+    intelDb?: IntelDatabaseService,
+  ) {
+    this.intelDb = intelDb ?? new IntelDatabaseService(prisma);
+  }
 
   private async entryRows(model: "assetSnapshotEntry" | "findingSnapshotEntry", snapshotId: string) {
     return (this.prisma[model] as unknown as { findMany: (args: unknown) => Promise<Record<string, unknown>[]> })
@@ -142,10 +147,11 @@ export class DriftService {
     });
     if (findings.length === 0) return { riskDriftEvents: 0, recalculated: 0 };
     const cves = [...new Set(findings.map((f) => f.cve as string))];
+    const intel = await this.intelDb.intel();
     const [kevRows, epssRows, cveRows] = await Promise.all([
-      this.prisma.kevRecord.findMany({ where: { cveId: { in: cves } } }),
-      this.prisma.epssRecord.findMany({ where: { cveId: { in: cves } } }),
-      this.prisma.cveRecord.findMany({ where: { cveId: { in: cves } } }),
+      intel.kevRecord.findMany({ where: { cveId: { in: cves } } }),
+      intel.epssRecord.findMany({ where: { cveId: { in: cves } } }),
+      intel.cveRecord.findMany({ where: { cveId: { in: cves } } }),
     ]);
     const kevSet = new Set((kevRows as Array<{ cveId: string }>).map((r) => r.cveId));
     const epssByCve = new Map((epssRows as Array<{ cveId: string; score: number }>).map((r) => [r.cveId, r.score]));

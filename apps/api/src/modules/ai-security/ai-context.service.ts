@@ -5,6 +5,7 @@ import {
   type AiBuiltContext, type AiContextRecord, type AiFindingContextInput, type AiTaskType,
 } from "@zerosweep/security-sdk";
 import { PRISMA, type PrismaClientLike } from "../../prisma/prisma.module";
+import { IntelDatabaseService } from "../../prisma/intel-database.service";
 
 /**
  * Tenant-filtered AI context loading (Prompt 21 §9–§12/§40/§48). EVERY
@@ -15,21 +16,25 @@ import { PRISMA, type PrismaClientLike } from "../../prisma/prisma.module";
  */
 @Injectable()
 export class AiContextService {
-  constructor(@Inject(PRISMA) private readonly prisma: PrismaClientLike) {}
+  private readonly intelDb: IntelDatabaseService;
+  constructor(@Inject(PRISMA) private readonly prisma: PrismaClientLike, intelDb?: IntelDatabaseService) {
+    this.intelDb = intelDb ?? new IntelDatabaseService(prisma);
+  }
 
   /** Load one finding + relations as builder input; 404 when the
    *  finding is not in THIS workspace (cross-tenant = nonexistent, §94). */
   async loadFindingInput(workspaceId: string, findingId: string): Promise<AiFindingContextInput> {
     const f = await this.prisma.finding.findFirst({ where: { id: findingId, workspaceId } });
     if (!f) throw new NotFoundException("finding not found in this workspace");
+    const intel = await this.intelDb.intel();
     const [observations, evidence, asset, cve, cwe, epss, kev] = await Promise.all([
       this.prisma.findingObservation.findMany({ where: { findingId, workspaceId }, orderBy: { observedAt: "desc" }, take: 10 }),
       this.prisma.findingEvidence.findMany({ where: { findingId }, orderBy: { createdAt: "desc" }, take: 10 }),
       f.assetId ? this.prisma.asset.findFirst({ where: { id: f.assetId, workspaceId } }) : Promise.resolve(null),
-      f.cve ? this.prisma.cveRecord.findFirst({ where: { cveId: f.cve } }) : Promise.resolve(null),
-      f.cwe ? this.prisma.cweRecord.findFirst({ where: { cweId: f.cwe } }) : Promise.resolve(null),
-      f.cve ? this.prisma.epssRecord.findFirst({ where: { cveId: f.cve }, orderBy: { date: "desc" } }) : Promise.resolve(null),
-      f.cve ? this.prisma.kevRecord.findFirst({ where: { cveId: f.cve } }) : Promise.resolve(null),
+      f.cve ? intel.cveRecord.findFirst({ where: { cveId: f.cve } }) : Promise.resolve(null),
+      f.cwe ? intel.cweRecord.findFirst({ where: { cweId: f.cwe } }) : Promise.resolve(null),
+      f.cve ? intel.epssRecord.findFirst({ where: { cveId: f.cve }, orderBy: { date: "desc" } }) : Promise.resolve(null),
+      f.cve ? intel.kevRecord.findFirst({ where: { cveId: f.cve } }) : Promise.resolve(null),
     ]);
     return {
       id: f.id,

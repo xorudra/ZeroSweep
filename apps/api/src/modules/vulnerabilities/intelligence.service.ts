@@ -37,7 +37,7 @@ export class IntelligenceService {
   /** Load a dataset slice for the given CVE ids from local tables.
    *  Phase 4 bridge: the governed intel tables are READ through the
    *  intel client (estate corpus when configured + reachable, else
-   *  primary); the sync write path below stays on the primary client. */
+   *  primary); the sync write path below writes through it too. */
   async loadDataset(cveIds: string[] = []): Promise<InMemoryIntelligenceDataset> {
     const ds = new InMemoryIntelligenceDataset();
     const intel = await this.intelDb.intel();
@@ -156,11 +156,11 @@ export class IntelligenceService {
     const fetcher: IntelligenceFetcher = this.fetcher ?? (async () => { throw new Error("no intelligence egress fetcher is configured on this host — sync cannot run (state remains honest)"); });
     const providers = { NVD: new NvdIntelligenceProvider(), FIRST_EPSS: new EpssIntelligenceProvider(), CISA_KEV: new KevIntelligenceProvider() };
     const provider = providers[source];
-    const persisting = new PersistingDataset(this.prisma);
+    const persisting = new PersistingDataset(await this.intelDb.intel());
     const engine = new IntelligenceSyncEngine(persisting, fetcher, { sleep: async () => {} });
     const outcome = await engine.sync(provider);
     await persisting.flush();
-    await this.prisma.intelligenceSyncState.upsert({
+    await (await this.intelDb.intel()).intelligenceSyncState.upsert({
       where: { source },
       create: { source, status: outcome.status === "SYNCED" || outcome.status === "UNCHANGED" ? "SYNCED" : outcome.status, recordCount: outcome.recordCount, lastAttemptAt: new Date(), ...(outcome.status !== "FAILED" ? { lastSuccessAt: new Date() } : {}), checksum: outcome.checksum, detail: outcome.detail },
       update: { status: outcome.status === "UNCHANGED" ? "SYNCED" : outcome.status, recordCount: outcome.recordCount, lastAttemptAt: new Date(), ...(outcome.status !== "FAILED" ? { lastSuccessAt: new Date() } : {}), checksum: outcome.checksum, detail: outcome.detail },
@@ -172,14 +172,14 @@ export class IntelligenceService {
 /** Dataset facade that persists provider records into the local tables. */
 class PersistingDataset extends InMemoryIntelligenceDataset {
   private readonly pending: Promise<unknown>[] = [];
-  constructor(private readonly prisma: PrismaClientLike) { super(); }
+  constructor(private readonly client: PrismaClientLike) { super(); }
   /** Await every fire-and-forget table write the sync produced. */
   async flush(): Promise<void> { await Promise.allSettled(this.pending); }
   private track<T>(p: Promise<T>): void { this.pending.push(p.catch(() => undefined)); }
 
   override upsertCve(record: Parameters<InMemoryIntelligenceDataset["upsertCve"]>[0]): void {
     super.upsertCve(record);
-    this.track(this.prisma.cveRecord.upsert({
+    this.track(this.client.cveRecord.upsert({
       where: { cveId: record.cveId },
       create: {
         cveId: record.cveId, description: record.description ?? "",
@@ -200,7 +200,7 @@ class PersistingDataset extends InMemoryIntelligenceDataset {
 
   override upsertEpss(record: Parameters<InMemoryIntelligenceDataset["upsertEpss"]>[0]): void {
     super.upsertEpss(record);
-    this.track(this.prisma.epssRecord.upsert({
+    this.track(this.client.epssRecord.upsert({
       where: { cveId_date: { cveId: record.cveId, date: new Date(record.date) } },
       create: { cveId: record.cveId, score: record.score, percentile: record.percentile, date: new Date(record.date), source: record.source },
       update: { score: record.score, percentile: record.percentile, source: record.source },
@@ -209,7 +209,7 @@ class PersistingDataset extends InMemoryIntelligenceDataset {
 
   override upsertKev(record: Parameters<InMemoryIntelligenceDataset["upsertKev"]>[0]): void {
     super.upsertKev(record);
-    this.track(this.prisma.kevRecord.upsert({
+    this.track(this.client.kevRecord.upsert({
       where: { cveId: record.cveId },
       create: {
         cveId: record.cveId, vendorProject: record.vendorProject, product: record.product,

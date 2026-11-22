@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { socAlertFingerprint } from "@zerosweep/security-sdk";
 import { PRISMA, type PrismaClientLike } from "../../../prisma/prisma.module";
+import { IntelDatabaseService } from "../../../prisma/intel-database.service";
 import { AlertService } from "../alerts/alert.service";
 import type { Row } from "../helpers";
 
@@ -15,10 +16,14 @@ import type { Row } from "../helpers";
  */
 @Injectable()
 export class SocCorrelationService {
+  private readonly intelDb: IntelDatabaseService;
   constructor(
     @Inject(PRISMA) private readonly prisma: PrismaClientLike,
     private readonly alerts: AlertService,
-  ) {}
+    intelDb?: IntelDatabaseService,
+  ) {
+    this.intelDb = intelDb ?? new IntelDatabaseService(prisma);
+  }
 
   private async assetContext(workspaceId: string, assetId?: string): Promise<Row | null> {
     if (!assetId) return null;
@@ -62,11 +67,12 @@ export class SocCorrelationService {
       const findings = await this.prisma.finding.findMany({
         where: { workspaceId, assetId: eventRow.assetId as string },
       }).catch(() => []);
+      const intel = await this.intelDb.intel();
       let kev = false;
       for (const finding of findings as Row[]) {
         const cve = (finding.cveId as string) ?? (finding.cve as string);
         if (!cve) continue;
-        const kevRecord = await this.prisma.kevRecord.findFirst({ where: { cveId: cve } }).catch(() => null);
+        const kevRecord = await intel.kevRecord.findFirst({ where: { cveId: cve } }).catch(() => null);
         if (kevRecord) { kev = true; break; }
       }
       if (kev) {

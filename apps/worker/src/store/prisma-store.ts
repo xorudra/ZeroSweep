@@ -1,4 +1,4 @@
-import { prisma } from "@zerosweep/database";
+import { intelPrisma, prisma } from "@zerosweep/database";
 import { scopeRulesSchema } from "@zerosweep/validation";
 import { idempotencyKey, type ScanEventRecord, type ScanPlan } from "@zerosweep/orchestration";
 import {
@@ -1395,9 +1395,9 @@ export class PrismaWorkerStore implements ScanRunStore {
       if (cpes.length > 0) {
         const cveIds = [...new Set(cpes.flatMap((c) => c.cveIds))];
         const [cves, epssRows, kevRows] = await Promise.all([
-          prisma.cveRecord.findMany({ where: { cveId: { in: cveIds } } }),
-          prisma.epssRecord.findMany({ where: { cveId: { in: cveIds } }, orderBy: { date: "desc" } }),
-          prisma.kevRecord.findMany({ where: { cveId: { in: cveIds } } }),
+          intelPrisma.cveRecord.findMany({ where: { cveId: { in: cveIds } } }),
+          intelPrisma.epssRecord.findMany({ where: { cveId: { in: cveIds } }, orderBy: { date: "desc" } }),
+          intelPrisma.kevRecord.findMany({ where: { cveId: { in: cveIds } } }),
         ]);
         const dataset = new InMemoryIntelligenceDataset();
         for (const c of cves) {
@@ -2177,9 +2177,9 @@ export class PrismaWorkerStore implements ScanRunStore {
       if (cpes.length > 0) {
         const cveIds = [...new Set(cpes.flatMap((c) => c.cveIds))];
         const [cves, epssRows, kevRows] = await Promise.all([
-          prisma.cveRecord.findMany({ where: { cveId: { in: cveIds } } }),
-          prisma.epssRecord.findMany({ where: { cveId: { in: cveIds } }, orderBy: { date: "desc" } }),
-          prisma.kevRecord.findMany({ where: { cveId: { in: cveIds } } }),
+          intelPrisma.cveRecord.findMany({ where: { cveId: { in: cveIds } } }),
+          intelPrisma.epssRecord.findMany({ where: { cveId: { in: cveIds } }, orderBy: { date: "desc" } }),
+          intelPrisma.kevRecord.findMany({ where: { cveId: { in: cveIds } } }),
         ]);
         const dataset = new InMemoryIntelligenceDataset();
         for (const c of cves) {
@@ -2368,7 +2368,7 @@ export class PrismaWorkerStore implements ScanRunStore {
     if (!["CONTAINER_IMAGE", "KUBERNETES_CLUSTER", "KUBERNETES", "DOCKER_HOST", "DOCKER"].includes(targetType)) return null;
     const rows = await prisma.finding.findMany({ where: { scanId, duplicateOfId: null }, include: { secretMetadata: true } });
     const cveIds = [...new Set(rows.map((r) => r.cve).filter((x): x is string => !!x))];
-    const kevRows = cveIds.length > 0 ? await prisma.kevRecord.findMany({ where: { cveId: { in: cveIds } }, select: { cveId: true } }) : [];
+    const kevRows = cveIds.length > 0 ? await intelPrisma.kevRecord.findMany({ where: { cveId: { in: cveIds } }, select: { cveId: true } }) : [];
     const result = evaluateContainerQualityGate({
       findings: rows.map((r) => ({
         severity: r.severity as never, cve: r.cve ?? undefined, origin: (r.origin as never) ?? undefined,
@@ -3309,9 +3309,9 @@ export class PrismaWorkerStore implements ScanRunStore {
     const dataset = new InMemoryIntelligenceDataset();
     if (cveIds.length > 0) {
       const [cves, epss, kevs] = await Promise.all([
-        prisma.cveRecord.findMany({ where: { cveId: { in: cveIds } } }),
-        prisma.epssRecord.findMany({ where: { cveId: { in: cveIds } }, orderBy: { date: "desc" } }),
-        prisma.kevRecord.findMany({ where: { cveId: { in: cveIds } } }),
+        intelPrisma.cveRecord.findMany({ where: { cveId: { in: cveIds } } }),
+        intelPrisma.epssRecord.findMany({ where: { cveId: { in: cveIds } }, orderBy: { date: "desc" } }),
+        intelPrisma.kevRecord.findMany({ where: { cveId: { in: cveIds } } }),
       ]);
       for (const c of cves) {
         const record: Parameters<InMemoryIntelligenceDataset["upsertCve"]>[0] = {
