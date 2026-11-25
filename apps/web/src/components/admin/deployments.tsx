@@ -129,7 +129,7 @@ function RecordDeploymentForm({
       <Field label="Notes" hint="Optional">
         <TextArea value={f.notes} onChange={(e) => setF((p) => ({ ...p, notes: e.target.value }))} rows={2} maxLength={500} />
       </Field>
-      <label className="flex min-h-10 items-center gap-3 text-[13px] text-zs-muted">
+      <label className="flex min-h-10 items-center gap-3 text-[13px] text-zs-muted [@media(pointer:coarse)]:min-h-11">
         <input
           type="checkbox"
           checked={f.rollback}

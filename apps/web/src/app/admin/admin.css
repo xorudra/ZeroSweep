@@ -11,7 +11,7 @@
  * `zs-*` colour names. Everything is scoped to .zs-admin.
  */
 .zs-admin {
-  /* surfaces: page, card, raised (inputs, active row), hover */
+  /* surfaces: page, card, raised (inputs, chips), hover (also the selected row and chip) */
   --zs-deep: 15 15 16;
   --zs-bg: 20 20 21;
   --zs-panel: 25 25 27;
@@ -21,10 +21,10 @@
   --zs-line: 42 42 44;
   --zs-line2: 35 35 37;
   --zs-ctl-line: 113 113 120;
-  /* three text roles; "dim" is for meta and captions and holds 4.5:1 on card and raised surfaces */
+  /* three text roles; "dim" is for meta and captions and holds 4.5:1 on every surface above, hover included */
   --zs-text: 237 237 237;
   --zs-muted: 161 161 166;
-  --zs-dim: 140 140 146;
+  --zs-dim: 146 146 152;
   /* the one accent: fills, lines and the selection marker; "-t" is the same hue for text */
   --zs-accent: 79 181 205;
   --zs-accent-t: 126 200 219;
@@ -58,6 +58,11 @@
 .zs-admin :focus-visible {
   outline: 2px solid rgb(var(--zs-accent-t));
   outline-offset: 2px;
+}
+
+/* A tab row scrolls sideways, which clips anything drawn outside its tabs: draw their ring inside them. */
+.zs-admin [role="tab"]:focus-visible {
+  outline-offset: -2px;
 }
 
 /* loading placeholders: flat blocks that mirror the layout they stand in for (no gradient, no animation) */
@@ -130,11 +135,14 @@
   .zs-tablewrap tr { border-bottom: 1px solid rgb(var(--zs-line)); padding: 6px 0; }
   .zs-tablewrap tbody th { display: block; border-bottom: none; padding: 5px 16px; text-align: left; }
   .zs-tablewrap td {
-    display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
-    border-bottom: none; padding-top: 5px; padding-bottom: 5px; text-align: right; overflow-wrap: anywhere;
+    display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; align-items: baseline; justify-items: end;
+    border-bottom: none; padding-top: 5px; padding-bottom: 5px; text-align: right; white-space: normal; overflow-wrap: anywhere;
   }
+  /* A cell with several parts (a name over its email, a time over its bar) keeps them in one column beside the label,
+     and its text may wrap: laid out side by side, or kept on one line, they ran past the edge of a phone. */
+  .zs-tablewrap td > * { grid-column: 2; }
   .zs-tablewrap td::before {
-    content: attr(data-label); flex: none; text-align: left;
+    content: attr(data-label); grid-column: 1; justify-self: start; text-align: left;
     font-size: 12px; font-weight: 500; color: rgb(var(--zs-dim));
   }
   .zs-tablewrap td:not([data-label])::before { content: none; }

@@ -51,7 +51,7 @@ function SloCard({ s }: { s: SloItem }) {
     <Card className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
         <div className="min-w-0">
-          <h3 className="mb-2 text-sm font-medium leading-snug text-zs-text text-balance">{s.name}</h3>
+          <h3 className="mb-2 text-[15px] font-medium leading-snug text-zs-text text-balance">{s.name}</h3>
           <Src>{s.kind}</Src>
         </div>
         <Pill tone={sloTone(r.status)}>{sloLabel(r.status)}</Pill>

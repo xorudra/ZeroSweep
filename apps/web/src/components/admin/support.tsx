@@ -138,7 +138,7 @@ export function SupportScreen() {
                             return (
                               <tr key={s.id} className={open ? "bg-zs-hover" : undefined}>
                                 <Td>
-                                  <button type="button" aria-pressed={open} onClick={() => setSelected(s.id)} className="block min-h-10 w-full text-left">
+                                  <button type="button" aria-pressed={open} onClick={() => setSelected(s.id)} className="block min-h-10 w-full text-left [@media(pointer:coarse)]:min-h-11">
                                     <span className="line-clamp-2 font-medium text-zs-text">{nameOf(s.organizationId) ?? `Organization ${shortId(s.organizationId)}…`}</span>
                                     <Mono className="block text-xs text-zs-dim" title={s.id}>session {shortId(s.id)}…</Mono>
                                   </button>

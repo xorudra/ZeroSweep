@@ -1,8 +1,13 @@
+"use client";
+
 import Link from "next/link";
-import { useEffect, useRef } from "react";
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
+import {
+  createContext, useContext, useEffect, useId, useRef,
+  type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes,
+} from "react";
 import { cn } from "@/lib/utils";
 import { formatDateTime, formatRelative } from "./format";
+import { EdgeFade, useScrollEdges } from "./scroll-x";
 
 /**
  * Admin plane building blocks (graphite skin with one teal accent, tokens in
@@ -42,7 +47,7 @@ export function Pill({ tone = "neutral", dot, children, className }: { tone?: To
 /** A toggle chip: the selected one steps up a surface and takes a visible hairline; the rest stay flat. */
 export const chipClass = (selected: boolean, extra = ""): string =>
   cn(
-    "inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-[13px] transition-colors motion-reduce:transition-none",
+    "inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-[13px] transition-colors motion-reduce:transition-none [@media(pointer:coarse)]:min-h-11",
     selected ? "border-zs-ctl bg-zs-hover font-medium text-zs-text" : "border-zs-line bg-zs-inset text-zs-muted hover:bg-zs-hover hover:text-zs-text",
     extra,
   );
@@ -178,27 +183,50 @@ export function Button({
 const CONTROL =
   "min-h-10 w-full rounded-lg border border-zs-ctl bg-zs-inset px-3 text-[13px] text-zs-text transition-colors duration-150 placeholder:text-zs-dim focus:border-zs-accent-t disabled:opacity-50 motion-reduce:transition-none [@media(pointer:coarse)]:min-h-11";
 
-export function TextInput({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={cn(CONTROL, className)} {...rest} />;
-}
-export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select className={cn(CONTROL, "pr-8", className)} {...rest}>{children}</select>;
-}
-export function TextArea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea className={cn(CONTROL, "min-h-[84px] py-2.5 leading-relaxed", className)} {...rest} />;
+/** What a Field tells the control inside it: which note (the hint, or the error) describes it, and whether it is rejected. */
+const FieldNote = createContext<{ id: string; has: boolean; invalid: boolean } | null>(null);
+
+/** Ties a control to its Field's note. Props the caller sets on the control itself come later and win. */
+function useFieldNote() {
+  const note = useContext(FieldNote);
+  return note ? { "aria-describedby": note.has ? note.id : undefined, "aria-invalid": note.invalid ? true : undefined } : {};
 }
 
-/** A label that wraps its control (implicit association), with optional hint and error. */
+export function TextInput({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
+  const note = useFieldNote();
+  return <input className={cn(CONTROL, className)} {...note} {...rest} />;
+}
+export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
+  const note = useFieldNote();
+  return <select className={cn(CONTROL, "pr-8", className)} {...note} {...rest}>{children}</select>;
+}
+export function TextArea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const note = useFieldNote();
+  return <textarea className={cn(CONTROL, "min-h-[84px] py-2.5 leading-relaxed", className)} {...note} {...rest} />;
+}
+
+/**
+ * A label that wraps its control (implicit association), with optional hint and error. The hint, or the error when
+ * there is one, is the control's description, and an error also marks it invalid, so a screen reader reads either
+ * when the field gets focus and not only when the error first appears.
+ */
 export function Field({ label, hint, error, children, className }: { label: string; hint?: ReactNode; error?: string | null; children: ReactNode; className?: string }) {
+  const noteId = useId();
+  const note = error ? (
+    <p id={noteId} role="alert" className="text-xs leading-relaxed text-zs-err-t">{error}</p>
+  ) : hint ? (
+    <p id={noteId} className="text-xs leading-relaxed text-zs-dim">{hint}</p>
+  ) : null;
   return (
-    <div className={cn("grid content-start gap-2", className)}>
-      <label className="grid content-start gap-2">
-        <span className="text-xs font-medium text-zs-muted">{label}</span>
-        {children}
-      </label>
-      {hint && !error ? <p className="text-xs leading-relaxed text-zs-dim">{hint}</p> : null}
-      {error ? <p role="alert" className="text-xs leading-relaxed text-zs-err-t">{error}</p> : null}
-    </div>
+    <FieldNote.Provider value={{ id: noteId, has: note !== null, invalid: Boolean(error) }}>
+      <div className={cn("grid content-start gap-2", className)}>
+        <label className="grid content-start gap-2">
+          <span className="text-xs font-medium text-zs-muted">{label}</span>
+          {children}
+        </label>
+        {note}
+      </div>
+    </FieldNote.Provider>
   );
 }
 
@@ -206,6 +234,9 @@ export function Field({ label, hint, error, children, className }: { label: stri
 
 export function TableWrap({ children, label, minWidth = 640 }: { children: ReactNode; label: string; minWidth?: number }) {
   const ref = useRef<HTMLDivElement>(null);
+  // Where the table is wider than its card it scrolls sideways: a fade at the cut edge says so (the stacked layout
+  // below 660 px does not scroll, so no fade shows there).
+  const { end } = useScrollEdges(ref);
   // Stacked layout (admin.css, narrow frames): each cell shows its column's
   // header as a label. The headers live in the thead, so stamp them onto the
   // cells by index after render; full-width (colSpan) cells keep no label.
@@ -227,10 +258,13 @@ export function TableWrap({ children, label, minWidth = 640 }: { children: React
     });
   });
   return (
-    <div ref={ref} className="zs-tablewrap relative max-w-full overflow-x-auto [container-type:inline-size]">
-      <table aria-label={label} className="w-full border-collapse text-left text-[13px]" style={{ minWidth }}>
-        {children}
-      </table>
+    <div className="relative">
+      <div ref={ref} className="zs-tablewrap relative max-w-full overflow-x-auto [container-type:inline-size]">
+        <table aria-label={label} className="w-full border-collapse text-left text-[13px]" style={{ minWidth }}>
+          {children}
+        </table>
+      </div>
+      <EdgeFade show={end} />
     </div>
   );
 }
@@ -266,7 +300,7 @@ export function TextLink({ href, children, className }: { href: string; children
   return (
     <Link
       href={href}
-      className={cn("inline-flex min-h-9 items-center gap-1 text-[13px] font-medium text-zs-accent-t underline-offset-4 hover:underline", className)}
+      className={cn("inline-flex min-h-9 items-center gap-1 text-[13px] font-medium text-zs-accent-t underline-offset-4 hover:underline [@media(pointer:coarse)]:min-h-11", className)}
     >
       {children}
     </Link>
@@ -284,12 +318,37 @@ export function TabLabel({ children, count }: { children: ReactNode; count?: num
   return <>{children}{count !== undefined && count !== null ? <span className="tabular-nums text-zs-dim">{count}</span> : null}</>;
 }
 
+/**
+ * A row of tabs. When they do not fit the width the row scrolls sideways and says so with the same soft fade the
+ * section menu and the tables use, and the selected tab is kept in view clear of the fades. `surface` names what the
+ * row sits on: `panel` inside a card, `page` on the admin background.
+ */
 export function Tabs<T extends string>({
-  label, tabs, value, onChange, idPrefix,
-}: { label: string; tabs: Array<{ id: T; label: ReactNode }>; value: T; onChange: (id: T) => void; idPrefix: string }) {
+  label, tabs, value, onChange, idPrefix, surface = "panel",
+}: {
+  label: string; tabs: Array<{ id: T; label: ReactNode }>; value: T; onChange: (id: T) => void; idPrefix: string;
+  surface?: "panel" | "page";
+}) {
+  const row = useRef<HTMLDivElement | null>(null);
+  const { start, end } = useScrollEdges(row);
+  // The browser scrolls a focused tab into view only when almost none of it shows, which would leave the one just
+  // chosen half under a fade. So whenever the selection changes, bring it clear of both (the row's scroll padding is
+  // their width). A row that fits has nothing to scroll.
+  useEffect(() => {
+    const el = row.current;
+    const tab = el?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    if (!el || !tab || el.scrollWidth <= el.clientWidth) return;
+    const css = getComputedStyle(el);
+    const box = el.getBoundingClientRect();
+    const at = tab.getBoundingClientRect();
+    const before = at.left - (box.left + (parseFloat(css.scrollPaddingLeft) || 0));
+    const after = at.right - (box.right - (parseFloat(css.scrollPaddingRight) || 0));
+    if (before < 0) el.scrollLeft += before;
+    else if (after > 0) el.scrollLeft += after;
+  }, [value]);
   return (
-    <div className="border-b border-zs-line">
-      <div role="tablist" aria-label={label} className="-mb-px flex gap-x-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div className="relative border-b border-zs-line">
+      <div ref={row} role="tablist" aria-label={label} className="-mb-px flex scroll-px-10 gap-x-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {tabs.map((t, i) => {
           const selected = t.id === value;
           return (
@@ -323,6 +382,8 @@ export function Tabs<T extends string>({
           );
         })}
       </div>
+      <EdgeFade edge="start" show={start} surface={surface} />
+      <EdgeFade show={end} surface={surface} />
     </div>
   );
 }

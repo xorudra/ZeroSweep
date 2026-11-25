@@ -100,7 +100,7 @@ export function CommercialScreen({ initialTab = "plans" }: { initialTab?: Commer
             </Callout>
           ) : null}
 
-          <Tabs label="Plans & licenses sections" idPrefix={ID} tabs={tabs} value={tab} onChange={setTab} />
+          <Tabs label="Plans & licenses sections" idPrefix={ID} tabs={tabs} value={tab} onChange={setTab} surface="page" />
           <div role="tabpanel" id={`${ID}-panel-${tab}`} aria-labelledby={`${ID}-tab-${tab}`} tabIndex={-1}>
             {tab === "plans" ? <PlansPanel data={data} /> : null}
             {tab === "subs" ? <SubscriptionsPanel data={data} /> : null}

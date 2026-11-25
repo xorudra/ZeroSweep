@@ -84,7 +84,7 @@ export function PlansPanel({ data }: { data: CommercialData }) {
                             type="button"
                             aria-pressed={open}
                             onClick={() => { setSelected(p.id); setCreating(false); }}
-                            className="block min-h-10 w-full text-left"
+                            className="block min-h-10 w-full text-left [@media(pointer:coarse)]:min-h-11"
                           >
                             <span className="block font-medium text-zs-text">{p.name}</span>
                             <Mono className="text-zs-dim">{p.code}</Mono>
@@ -500,7 +500,7 @@ function VersionEditor({
         <legend className="mb-1 text-xs font-medium text-zs-muted">Entitlements <span className="font-normal text-zs-dim">— tick the features this version switches on</span></legend>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-x-4 gap-y-1">
           {features.map((f) => (
-            <label key={f.key} className="flex min-h-9 items-start gap-3 py-2 text-[13px] text-zs-text">
+            <label key={f.key} className="flex min-h-9 items-start gap-3 py-2 text-[13px] text-zs-text [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:py-3">
               <input
                 type="checkbox"
                 checked={on[f.key] ?? false}

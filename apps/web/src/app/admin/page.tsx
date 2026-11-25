@@ -2,9 +2,9 @@
 
 import { BarRow, Sparkline, StackBar, sparkSummary } from "@/components/admin/charts";
 import { formatCount, formatDate, formatRelative, humanize } from "@/components/admin/format";
-import { Button, Card, CardHead, Kpi, KpiGrid, PageTitle, Pill, Src, TableWrap, Td, Th } from "@/components/admin/primitives";
+import { Button, Callout, Card, CardHead, Kpi, KpiGrid, PageTitle, Pill, Src, TableWrap, Td, TextLink, Th, toneText } from "@/components/admin/primitives";
 import { EmptyBlock, Section, Skeleton } from "@/components/admin/states";
-import { StatusList, overallStatus } from "@/components/admin/status-list";
+import { StatusList, needsAttention, overallStatus } from "@/components/admin/status-list";
 import { Topology } from "@/components/admin/Topology";
 import type { DashboardData, WindowStat } from "@/components/admin/types";
 import { useAdminData } from "@/components/admin/use-admin-data";
@@ -13,6 +13,7 @@ import { useAdminData } from "@/components/admin/use-admin-data";
  * Admin overview. Every value comes from GET /platform/dashboard — real row
  * counts and live health checks only; an empty table says so instead of
  * showing sample rows, and a failed load says so instead of showing zeros.
+ * Above the numbers, a line names any service that is down or not configured and links to Platform ops.
  */
 
 const SEVERITY_ORDER = ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"];
@@ -27,14 +28,17 @@ const SCAN_COLORS: Record<string, string> = {
   PAUSED: "rgb(var(--zs-warn))", FAILED: "rgb(var(--zs-err))", CANCELLED: "rgb(var(--zs-ctl-line))",
 };
 
-/** The change against the prior window. The arrow carries the colour; zero is "no change", not a green arrow. */
+/**
+ * The change against the prior window. The arrow shows direction and nothing more: whether up is good depends on
+ * the metric (more findings is not good news), so it carries no verdict colour. Zero is "no change", not an arrow.
+ */
 function Delta({ w }: { w: WindowStat }) {
   if (w.deltaPct === null) return <Pill dot={false}>no baseline</Pill>;
   if (w.deltaPct === 0) return <Pill dot={false}>no change</Pill>;
   const up = w.deltaPct > 0;
   return (
     <Pill dot={false}>
-      <span aria-hidden="true" className={up ? "text-zs-ok" : "text-zs-err-t"}>{up ? "↗" : "↘"}</span>
+      <span aria-hidden="true">{up ? "↗" : "↘"}</span>
       {Math.abs(w.deltaPct)}%<span className="sr-only">{up ? " up" : " down"}</span>
     </Pill>
   );
@@ -92,6 +96,7 @@ function Overview({ d, onRefresh }: { d: DashboardData; onRefresh: () => void })
     { label: "Findings", value: d.counts.findings, w: d.windows.findings },
   ];
   const overall = overallStatus(d.health.status);
+  const attention = needsAttention(d.health.checks);
 
   const sev = sortBy(d.findingsBySeverity, (r) => r.severity, SEVERITY_ORDER);
   const sevMax = Math.max(0, ...sev.map((r) => r.count));
@@ -102,6 +107,19 @@ function Overview({ d, onRefresh }: { d: DashboardData; onRefresh: () => void })
 
   return (
     <div className="grid gap-4">
+      {attention.length > 0 ? (
+        <Callout tone={attention[0].tone} title={`${attention.length} ${attention.length === 1 ? "service needs" : "services need"} attention`}>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <p>
+              {attention.map((a, i) => (
+                <span key={a.key}>{i > 0 ? " · " : ""}{a.name}: <span className={toneText(a.tone)}>{a.status}</span></span>
+              ))}
+            </p>
+            <TextLink href="/admin/platform">Open Platform ops →</TextLink>
+          </div>
+        </Callout>
+      ) : null}
+
       <KpiGrid count={4}>
         {kpis.map((k) => (
           <Kpi key={k.label} label={k.label} value={formatCount(k.value)}
@@ -118,7 +136,10 @@ function Overview({ d, onRefresh }: { d: DashboardData; onRefresh: () => void })
         <Card labelledBy="h-status" className="flex flex-[1_1_280px] flex-col">
           <CardHead id="h-status" title="System status" right={<Pill tone={overall.tone}>{overall.text}</Pill>} />
           <StatusList checks={d.health.checks} />
-          <p className="mt-auto pt-4 text-xs leading-relaxed tabular-nums text-zs-dim">Every service, checked live · {formatRelative(d.generatedAt)}</p>
+          <div className="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-4">
+            <p className="text-xs leading-relaxed tabular-nums text-zs-dim">Every service, checked live · {formatRelative(d.generatedAt)}</p>
+            <TextLink href="/admin/platform">Platform ops →</TextLink>
+          </div>
         </Card>
       </div>
 

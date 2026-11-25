@@ -136,7 +136,7 @@ export function OrganizationsScreen() {
                                 type="button"
                                 aria-pressed={open}
                                 onClick={() => setSelected(open ? null : o.id)}
-                                className="block min-h-10 w-full text-left"
+                                className="block min-h-10 w-full text-left [@media(pointer:coarse)]:min-h-11"
                               >
                                 <span className="line-clamp-2 font-medium text-zs-text" title={o.name}>{o.name}</span>
                                 <Mono className="text-zs-dim">{o.slug}</Mono>
