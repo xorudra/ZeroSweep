@@ -47,7 +47,7 @@ export function Pill({ tone = "neutral", dot, children, className }: { tone?: To
 /** A toggle chip: the selected one steps up a surface and takes a visible hairline; the rest stay flat. */
 export const chipClass = (selected: boolean, extra = ""): string =>
   cn(
-    "inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-[13px] transition-colors motion-reduce:transition-none [@media(pointer:coarse)]:min-h-11",
+    "inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-[13px] transition-colors duration-150 ease-out motion-reduce:transition-none [@media(pointer:coarse)]:min-h-11",
     selected ? "border-zs-ctl bg-zs-hover font-medium text-zs-text" : "border-zs-line bg-zs-inset text-zs-muted hover:bg-zs-hover hover:text-zs-text",
     extra,
   );
@@ -152,7 +152,7 @@ const BUTTON: Record<ButtonVariant, string> = {
 
 export function Spinner({ className }: { className?: string }) {
   return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={cn("size-4 animate-spin motion-reduce:animate-none", className)} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
+    <svg aria-hidden="true" viewBox="0 0 24 24" className={cn("size-4 animate-spin motion-reduce:animate-pulse", className)} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
       <circle cx="12" cy="12" r="9" opacity="0.25" />
       <path d="M21 12a9 9 0 0 0-9-9" />
     </svg>
@@ -181,7 +181,7 @@ export function Button({
 }
 
 const CONTROL =
-  "min-h-10 w-full rounded-lg border border-zs-ctl bg-zs-inset px-3 text-[13px] text-zs-text transition-colors duration-150 placeholder:text-zs-dim focus:border-zs-accent-t disabled:opacity-50 motion-reduce:transition-none [@media(pointer:coarse)]:min-h-11";
+  "min-h-10 w-full rounded-lg border border-zs-ctl bg-zs-inset px-3 text-[13px] text-zs-text transition-colors duration-150 ease-out placeholder:text-zs-dim focus:border-zs-accent-t disabled:opacity-50 motion-reduce:transition-none [@media(pointer:coarse)]:min-h-11";
 
 /** What a Field tells the control inside it: which note (the hint, or the error) describes it, and whether it is rejected. */
 const FieldNote = createContext<{ id: string; has: boolean; invalid: boolean } | null>(null);

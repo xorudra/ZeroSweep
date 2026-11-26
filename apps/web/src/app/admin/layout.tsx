@@ -77,7 +77,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                   ref={isActive ? active : undefined}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "inline-flex min-h-9 flex-none items-center whitespace-nowrap rounded-lg border px-3 text-[13px] transition-colors motion-reduce:transition-none [@media(pointer:coarse)]:min-h-11",
+                    "inline-flex min-h-9 flex-none items-center whitespace-nowrap rounded-lg border px-3 text-[13px] transition-colors duration-150 ease-out motion-reduce:transition-none [@media(pointer:coarse)]:min-h-11",
                     isActive
                       ? "border-zs-line bg-zs-inset font-medium text-zs-text"
                       : "border-transparent text-zs-muted hover:bg-zs-hover hover:text-zs-text",

@@ -9,6 +9,10 @@
  * Tokens are RGB triplets so Tailwind can apply opacity to them
  * (bg-zs-ok/15, border-zs-accent/40); tailwind.config.ts maps them to the
  * `zs-*` colour names. Everything is scoped to .zs-admin.
+ *
+ * Motion is short and rare: 150 ms, ease-out, on colour, opacity or transform only (never layout), and off under
+ * prefers-reduced-motion (`motion-reduce:transition-none`). Content does not animate in or out: screens, tabs, rows
+ * and errors appear at once.
  */
 .zs-admin {
   /* surfaces: page, card, raised (inputs, chips), hover (also the selected row and chip) */
@@ -48,9 +52,11 @@
   border-color: rgb(var(--zs-accent-t));
 }
 
-/* table rows answer the pointer, so a wide table stays scannable */
+/* Table rows answer the pointer, so a wide table stays scannable. The highlight is on the moment the pointer arrives
+   (a table is scanned with the pointer, and a fade would trail behind it) and fades out as it leaves. A selected row
+   carries bg-zs-hover, the full tone: pointing at it must not weaken that to the hover tint. */
 .zs-admin tbody tr { transition: background-color 150ms ease-out; }
-.zs-admin tbody tr:hover { background: rgb(var(--zs-hover) / 0.45); }
+.zs-admin tbody tr:not(.bg-zs-hover):hover { background: rgb(var(--zs-hover) / 0.45); transition-duration: 0s; }
 @media (prefers-reduced-motion: reduce) {
   .zs-admin tbody tr { transition: none; }
 }

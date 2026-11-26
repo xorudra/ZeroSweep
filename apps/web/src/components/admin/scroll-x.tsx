@@ -54,7 +54,7 @@ export function EdgeFade({
     <span
       aria-hidden="true"
       className={cn(
-        "pointer-events-none absolute inset-y-0 w-10 transition-opacity duration-150 motion-reduce:transition-none",
+        "pointer-events-none absolute inset-y-0 w-10 transition-opacity duration-150 ease-out motion-reduce:transition-none",
         edge === "end" ? "right-0 bg-gradient-to-l" : "left-0 bg-gradient-to-r",
         surface === "page" ? "from-zs-bg" : "from-zs-panel",
         show ? "opacity-100" : "opacity-0",
