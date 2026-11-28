@@ -159,6 +159,11 @@ export function Spinner({ className }: { className?: string }) {
   );
 }
 
+/**
+ * While `busy`, the spinner sits over the label and the label stays where it is, hidden but still there. A spinner
+ * beside the label made the button 24 px wider for as long as the action ran; this way it keeps its size, and the
+ * label keeps the button's accessible name.
+ */
 export function Button({
   variant = "secondary", busy = false, className, children, disabled, type = "button", ...rest
 }: { variant?: ButtonVariant; busy?: boolean } & ButtonHTMLAttributes<HTMLButtonElement>) {
@@ -168,14 +173,14 @@ export function Button({
       disabled={disabled || busy}
       aria-busy={busy || undefined}
       className={cn(
-        "inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-4 text-[13px] font-medium transition-[color,background-color,border-color,transform] duration-150 ease-out active:scale-[0.97] motion-reduce:transition-none",
+        "relative inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-lg border px-4 text-[13px] font-medium transition-[color,background-color,border-color,transform] duration-150 ease-out active:scale-[0.97] motion-reduce:transition-none",
         "disabled:cursor-not-allowed disabled:opacity-50 [@media(pointer:coarse)]:min-h-11",
         BUTTON[variant], className,
       )}
       {...rest}
     >
-      {busy ? <Spinner /> : null}
-      {children}
+      {busy ? <Spinner className="absolute inset-0 m-auto" /> : null}
+      <span className={cn("inline-flex items-center gap-2", busy && "opacity-0")}>{children}</span>
     </button>
   );
 }
