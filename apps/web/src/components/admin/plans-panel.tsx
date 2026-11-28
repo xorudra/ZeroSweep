@@ -277,7 +277,7 @@ function PlanDetail({
         {!v ? <p className="mt-3 text-xs leading-relaxed text-zs-dim">New version is unavailable: this plan has no version to copy from.</p> : null}
 
         {pending === "version" && v && ents ? (
-          <div className="mt-4">
+          <div className="zs-enter mt-4">
             <VersionForm
               plan={plan}
               version={v}
@@ -288,7 +288,7 @@ function PlanDetail({
           </div>
         ) : null}
         {pending === "status" ? (
-          <div className="mt-4">
+          <div className="zs-enter mt-4">
             <StatusForm
               plan={plan}
               ents={ents}

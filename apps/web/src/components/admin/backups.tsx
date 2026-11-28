@@ -255,12 +255,14 @@ function BackupRows({
         <tr>
           <Td colSpan={6}>
             <RowBox>
-              <RestorePanel
-                backup={b}
-                action={restore}
-                onCancel={() => setPanel(null)}
-                onFinished={() => setPanel({ id: b.id, mode: "history" })}
-              />
+              <div className="zs-enter">
+                <RestorePanel
+                  backup={b}
+                  action={restore}
+                  onCancel={() => setPanel(null)}
+                  onFinished={() => setPanel({ id: b.id, mode: "history" })}
+                />
+              </div>
             </RowBox>
           </Td>
         </tr>
@@ -331,7 +333,7 @@ function RestorePanel({
 function RestoreHistory({ backupId, onStartTest }: { backupId: string; onStartTest: () => void }) {
   const restores = useAdminData<{ items: RestoreRow[] }>(`/platform/backups/${encodeURIComponent(backupId)}/restores`);
   return (
-    <div className="py-1">
+    <div className="zs-enter py-1">
       <p className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs font-medium text-zs-muted">
         <span>Restore tests for this backup</span>
         <Src>GET /platform/backups/:id/restores</Src>

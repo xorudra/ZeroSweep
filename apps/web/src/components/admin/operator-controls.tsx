@@ -186,7 +186,7 @@ function ControlRow({
           )}
         </div>
       </div>
-      {children ? <div className="mt-3">{children}</div> : null}
+      {children ? <div className="zs-enter mt-3">{children}</div> : null}
     </li>
   );
 }

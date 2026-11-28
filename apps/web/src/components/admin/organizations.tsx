@@ -288,7 +288,7 @@ function DetailBody({ o, onClose, reload }: { o: OrgDetail; onClose: () => void;
         {opsNote ? <p className="mt-3 text-xs leading-relaxed text-zs-dim">{opsNote}</p> : null}
 
         {pending === "suspend" ? (
-          <div className="mt-3">
+          <div className="zs-enter mt-3">
             <ConfirmPanel
               key="suspend"
               title={`Suspend ${o.name}?`}
@@ -304,7 +304,7 @@ function DetailBody({ o, onClose, reload }: { o: OrgDetail; onClose: () => void;
           </div>
         ) : null}
         {pending === "reactivate" ? (
-          <div className="mt-3">
+          <div className="zs-enter mt-3">
             <ConfirmPanel
               key="reactivate"
               title={`Reactivate ${o.name}?`}
@@ -325,7 +325,7 @@ function DetailBody({ o, onClose, reload }: { o: OrgDetail; onClose: () => void;
           </div>
         ) : null}
         {pending === "hold" ? (
-          <div className="mt-3">
+          <div className="zs-enter mt-3">
             <ConfirmPanel
               key="hold"
               title={o.legalHold ? `Release the legal hold on ${o.name}?` : `Place a legal hold on ${o.name}?`}

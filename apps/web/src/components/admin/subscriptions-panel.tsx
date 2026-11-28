@@ -57,7 +57,7 @@ export function SubscriptionsPanel({ data }: { data: CommercialData }) {
           right={<><Src>GET /platform/subscriptions</Src><Button onClick={() => { setCreating((c) => !c); setNotice(null); }} aria-expanded={creating}>New subscription…</Button></>}
         />
         {creating ? (
-          <div className="px-5 pb-5">
+          <div className="zs-enter px-5 pb-5">
             <NewSubscriptionForm
               data={data}
               onCancel={() => setCreating(false)}
@@ -251,7 +251,7 @@ function TrialsCard({ data, onSwept }: { data: CommercialData; onSwept: (message
         }
       />
       {confirming ? (
-        <div className="px-5 pb-5">
+        <div className="zs-enter px-5 pb-5">
           <ConfirmPanel
             title="Run the trial expiry sweep?"
             variant="primary"

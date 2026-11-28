@@ -31,7 +31,7 @@ export function DeploymentsCard({
       />
       {action.notice ? <div className="px-5 pb-4"><Callout tone="ok">{action.notice} Recorded in the audit log.</Callout></div> : null}
       {formOpen ? (
-        <div id="deploy-form" className="px-5 pb-5">
+        <div id="deploy-form" className="zs-enter px-5 pb-5">
           <RecordDeploymentForm
             environment={environment}
             action={action}

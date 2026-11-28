@@ -137,7 +137,7 @@ export function SessionDetail({
           <p className="mt-3 text-xs text-zs-dim">{stored === "ENDED" ? "This session has ended. No action is offered." : "No action is offered for this state."}</p>
         )}
         {confirming && open ? (
-          <div className="mt-3">
+          <div className="zs-enter mt-3">
             <ConfirmPanel
               key={eff.state}
               title={labels.title}

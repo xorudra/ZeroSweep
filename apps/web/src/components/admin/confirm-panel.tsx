@@ -9,6 +9,9 @@ import { Button, Callout, Field, TextArea, TextInput } from "./primitives";
  * where the action was triggered, says exactly what will happen, and keeps
  * the confirm button disabled until the operator has done what the action
  * requires — a typed phrase (restores) and/or a reason (kill switches).
+ *
+ * Render it inside a wrapper that carries `zs-enter` (admin.css), so it fades in when it opens. The class is on the
+ * wrapper, not on the form, because a caller may re-key the panel while it is open and that must not replay the fade.
  */
 export function ConfirmPanel({
   title, children, confirmLabel, variant = "danger", requireText, reason, busy = false, disabled = false, error, onConfirm, onCancel,

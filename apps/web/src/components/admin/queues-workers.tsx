@@ -233,7 +233,7 @@ function FailedJobsCard({ queue, onClose, onChanged }: { queue: string; onClose:
   }
 
   return (
-    <Card padded={false} labelledBy="h-failed" className="scroll-mt-4">
+    <Card padded={false} labelledBy="h-failed" className="zs-enter scroll-mt-4">
       <div id="failed-jobs">
         <CardHead
           className="p-5 pb-4"
@@ -292,17 +292,19 @@ function FailedJobsCard({ queue, onClose, onChanged }: { queue: string; onClose:
                           <tr>
                             <Td colSpan={4}>
                               <RowBox>
-                                <ConfirmPanel
-                                  key={j.id}
-                                  title="Remove this failed job?"
-                                  confirmLabel="Remove job"
-                                  busy={busyId === j.id}
-                                  error={action.error}
-                                  onConfirm={() => act(j, "cancel")}
-                                  onCancel={() => { action.clear(); setConfirmId(null); }}
-                                >
-                                  Removes the job from the queue. It cannot be undone, but the action is audited as QUEUE_JOB_CANCELLED.
-                                </ConfirmPanel>
+                                <div className="zs-enter">
+                                  <ConfirmPanel
+                                    key={j.id}
+                                    title="Remove this failed job?"
+                                    confirmLabel="Remove job"
+                                    busy={busyId === j.id}
+                                    error={action.error}
+                                    onConfirm={() => act(j, "cancel")}
+                                    onCancel={() => { action.clear(); setConfirmId(null); }}
+                                  >
+                                    Removes the job from the queue. It cannot be undone, but the action is audited as QUEUE_JOB_CANCELLED.
+                                  </ConfirmPanel>
+                                </div>
                               </RowBox>
                             </Td>
                           </tr>

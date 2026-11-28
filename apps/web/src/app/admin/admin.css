@@ -12,7 +12,8 @@
  *
  * Motion is short and rare: 150 ms, ease-out, on colour, opacity or transform only (never layout), and off under
  * prefers-reduced-motion (`motion-reduce:transition-none`). Content does not animate in or out: screens, tabs, rows
- * and errors appear at once.
+ * and errors appear at once. The one exception is a panel that a button opens in place (a confirmation, a form): it
+ * fades in with `zs-enter`, below, and closes at once.
  */
 .zs-admin {
   /* surfaces: page, card, raised (inputs, chips), hover (also the selected row and chip) */
@@ -59,6 +60,17 @@
 .zs-admin tbody tr:not(.bg-zs-hover):hover { background: rgb(var(--zs-hover) / 0.45); transition-duration: 0s; }
 @media (prefers-reduced-motion: reduce) {
   .zs-admin tbody tr { transition: none; }
+}
+
+/* A panel that a button opens in place (a confirmation, a form) fades in and drops 4 px into its place, on the same
+   curve as Tailwind's ease-out, so the eye can follow it from the button. Put the class on the element that mounts
+   when the button is pressed. Not on a panel that is re-keyed inside one that is already open (the plan status picker
+   re-keys its confirmation): that would replay the fade on every change. Closing is at once, and so is the push on
+   the content below: only opacity and transform move, never layout. */
+@keyframes zs-enter { from { opacity: 0; transform: translateY(-4px); } }
+.zs-admin .zs-enter { animation: zs-enter 150ms cubic-bezier(0, 0, 0.2, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .zs-admin .zs-enter { animation: none; }
 }
 
 .zs-admin :focus-visible {
