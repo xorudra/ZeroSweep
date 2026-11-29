@@ -29,6 +29,15 @@ import "./admin.css";
  * the focus ring. A soft fade at each edge that has more beyond it shows that sections lie off-screen. The scroll
  * padding (`scroll-px-10`) is the fade's width: a section the keyboard lands on is scrolled clear of the fade, even
  * one that sits flush against the edge, which the browser would otherwise leave out of view.
+ *
+ * Two things are pinned on a phone: the console's own header (60 px, `top-0 z-40` in Shell) and this bar. The bar
+ * pins 16 px down (`top-4`), so the label slides under the header and the sections stop just below it, with 4 px
+ * to spare for their focus ring. That is the header's 60 px, less the 48 px from the bar's top to its sections,
+ * plus 4: if the header's height changes, change this with it. From `md` the header is gone and the bar pins at
+ * the top. Whatever is pinned hides what scrolls under it, and the browser does not know that: it leaves a control
+ * the keyboard lands on where it is, in view but behind the bar. So the bar's bottom edge is measured whenever its
+ * size changes (the sections wrap from 900 px) and published as `--zs-pinned`, and admin.css keeps focus that far
+ * from the top.
  */
 const SCREENS: Array<{ href: string; label: string; match: (path: string) => boolean }> = [
   { href: "/admin", label: "Overview", match: (p) => p === "/admin" },
@@ -44,7 +53,26 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const path = usePathname() ?? "";
   const active = useRef<HTMLAnchorElement | null>(null);
   const nav = useRef<HTMLElement | null>(null);
+  const root = useRef<HTMLDivElement | null>(null);
+  const bar = useRef<HTMLDivElement | null>(null);
   const { start, end } = useScrollEdges(nav);
+  // Publish where the pinned bar ends (its offset from the top plus its height), for the focus rule in admin.css. It is
+  // read when the bar's size or the window's changes, never while scrolling.
+  useEffect(() => {
+    const host = root.current;
+    const el = bar.current;
+    if (!host || !el) return;
+    const publish = () => host.style.setProperty("--zs-pinned", `${(parseFloat(getComputedStyle(el).top) || 0) + el.offsetHeight}px`);
+    publish();
+    const resize = new ResizeObserver(publish);
+    resize.observe(el);
+    window.addEventListener("resize", publish);
+    return () => {
+      resize.disconnect();
+      window.removeEventListener("resize", publish);
+      host.style.removeProperty("--zs-pinned");
+    };
+  }, []);
   // Where the sections sit in one scrolling row (see above), keep the current one in view.
   useEffect(() => {
     active.current?.scrollIntoView?.({ inline: "center", block: "nearest" });
@@ -63,8 +91,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     else if (after > 0) row.scrollLeft += after;
   }
   return (
-    <div className="zs-admin min-h-full px-4 py-5 text-pretty md:px-8 md:py-8">
-      <div className="sticky top-0 z-20 -mx-4 -mt-5 mb-8 flex flex-col gap-3 bg-[rgb(var(--zs-bg))] px-4 pb-3 pt-5 md:-mx-8 md:-mt-8 md:flex-row md:items-center md:gap-4 md:px-8 md:pt-8">
+    <div ref={root} className="zs-admin min-h-full px-4 py-5 text-pretty md:px-8 md:py-8">
+      <div ref={bar} className="zs-bar sticky top-4 z-20 -mx-4 -mt-5 mb-8 flex flex-col gap-3 bg-[rgb(var(--zs-bg))] px-4 pb-3 pt-5 md:top-0 md:-mx-8 md:-mt-8 md:flex-row md:items-center md:gap-4 md:px-8 md:pt-8">
         <span className="text-xs font-medium text-zs-accent-t">Admin</span>
         <div className="relative -m-1 min-w-0 flex-1 min-[900px]:max-w-[600px] min-[1190px]:max-w-none">
           <nav ref={nav} onFocus={revealFocused} aria-label="Admin sections" className="flex scroll-px-10 gap-1 overflow-x-auto p-1 [scrollbar-width:none] min-[900px]:flex-wrap min-[900px]:overflow-visible [&::-webkit-scrollbar]:hidden">

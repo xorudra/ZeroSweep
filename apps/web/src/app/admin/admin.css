@@ -83,6 +83,17 @@
   outline-offset: -2px;
 }
 
+/* The section bar is pinned, so a control that scrolls up under it is out of sight while the page still counts it as in
+   view, and the browser leaves keyboard focus there. Focus, and anything else that scrolls a control into view, stops
+   below the bar instead: layout.tsx publishes the bar's bottom edge as --zs-pinned (it changes with the width), and
+   the ring needs 4 px more, so the rule leaves 8. The bar's own controls are not behind it. */
+.zs-admin :is(a[href], button, input, select, textarea, [tabindex]) {
+  scroll-margin-top: calc(var(--zs-pinned, 0px) + 0.5rem);
+}
+.zs-admin .zs-bar :is(a[href], button, input, select, textarea, [tabindex]) {
+  scroll-margin-top: 0;
+}
+
 /* loading placeholders: flat blocks that mirror the layout they stand in for (no gradient, no animation) */
 .zs-sk {
   border-radius: 8px;
