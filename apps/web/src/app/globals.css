@@ -22,3 +22,45 @@ body {
   outline: 2px solid #1b6c80;
   outline-offset: 2px;
 }
+
+/* The site follows the phone's theme. Light is the framed-sheet skin
+   above; when the device is in dark mode the same palette classes are
+   remapped to the black + silver ramp (owner-approved preview,
+   2026-11-30). Semantic colours (green/red/amber data) keep their hue.
+   The admin plane has its own token ramp in admin.css. */
+:root {
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  body {
+    background-color: #0c0c0c;
+    color: #ffffff;
+  }
+  .bg-\[\#eef3f6\] { background-color: #0c0c0c !important; }
+  .bg-\[\#fafafa\] { background-color: #141415 !important; }
+  .bg-\[\#ebedee\] { background-color: #232324 !important; }
+  .bg-\[\#e8eaec\] { background-color: #262626 !important; }
+  .bg-\[\#131416\] { background-color: #ffffff !important; }
+  .bg-\[\#fdf0f0\] { background-color: #2a1518 !important; }
+  .bg-white { background-color: #141415 !important; }
+  .text-\[\#131416\] { color: #ffffff !important; }
+  .text-\[\#5d5f60\] { color: #a6a6a6 !important; }
+  .text-\[\#8E8E9A\] { color: #8a8a8a !important; }
+  .text-\[\#1b6c80\] { color: #d4d4d6 !important; }
+  .text-\[\#0F0F0F\] { color: #ffffff !important; }
+  .text-\[\#55555f\] { color: #9a9aa3 !important; }
+  .border-\[\#e8eaec\] { border-color: #262626 !important; }
+  .border-\[\#f0f1f2\] { border-color: #1f1f20 !important; }
+  .border-\[\#1b6c80\] { border-color: #d4d4d6 !important; }
+  .border-\[\#f0c6c6\] { border-color: #4a2328 !important; }
+  .border-\[\#cfe3d4\] { border-color: #23402e !important; }
+  .divide-\[\#f0f1f2\] > :not([hidden]) ~ :not([hidden]) { border-color: #1f1f20 !important; }
+  .hover\:bg-\[\#ebedee\]:hover { background-color: #232324 !important; }
+  .hover\:bg-\[\#f4f6f8\]:hover { background-color: #1a1a1b !important; }
+  .hover\:text-\[\#131416\]:hover { color: #ffffff !important; }
+  .focus\:border-\[\#1b6c80\]:focus { border-color: #d4d4d6 !important; }
+  .placeholder-\[\#5d5f60\]::placeholder { color: #8a8a8a !important; }
+  .bg-\[\#131416\].text-white { color: #0c0c0c !important; }
+  :focus-visible { outline-color: #d4d4d6; }
+}

@@ -168,3 +168,31 @@
   .zs-tablewrap td[colspan] { display: block; text-align: left; }
   .zs-tablewrap td[colspan]::before { content: none; }
 }
+
+/* The admin plane follows the phone's theme too: graphite in dark mode
+   (the tokens above), this white ramp in light mode (owner-approved
+   preview, 2026-11-30). Same roles, console teal as the accent. */
+@media (prefers-color-scheme: light) {
+  .zs-admin {
+    --zs-deep: 240 242 244;
+    --zs-bg: 255 255 255;
+    --zs-panel: 248 249 250;
+    --zs-inset: 235 237 238;
+    --zs-hover: 232 234 236;
+    --zs-line: 232 234 236;
+    --zs-line2: 240 241 242;
+    --zs-ctl-line: 140 142 146;
+    --zs-text: 19 20 22;
+    --zs-muted: 93 95 96;
+    --zs-dim: 110 112 116;
+    --zs-accent: 27 108 128;
+    --zs-accent-t: 27 108 128;
+    --zs-on-accent: 255 255 255;
+    --zs-ok: 30 123 79;
+    --zs-warn: 138 109 26;
+    --zs-err: 196 36 42;
+    --zs-err-t: 196 36 42;
+    --zs-info: 27 108 128;
+    --zs-sev-high: 194 84 30;
+  }
+}

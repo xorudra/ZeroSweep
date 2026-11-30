@@ -7,6 +7,14 @@ import { Shell } from "@/components/Shell";
 
 export const metadata = { title: "ZeroSweep — Authorized VAPT Platform", description: "GUI-first automated VAPT and security-assessment orchestration platform." };
 
+// The phone's browser chrome follows the same theme as the page.
+export const viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#eef3f6" },
+    { media: "(prefers-color-scheme: dark)", color: "#0c0c0c" },
+  ],
+};
+
 // Self-hosted at build time by next/font — the browser never fetches
 // fonts from Google's servers at runtime.
 const plexSans = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-plex-sans", display: "swap" });
