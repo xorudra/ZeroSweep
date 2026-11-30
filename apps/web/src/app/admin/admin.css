@@ -45,7 +45,6 @@
 
   color: rgb(var(--zs-text));
   background: rgb(var(--zs-bg));
-  border-radius: 16px;
 }
 
 /* fields take the accent border while focused, so the active field is unmistakable */

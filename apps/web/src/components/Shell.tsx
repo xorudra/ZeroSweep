@@ -438,7 +438,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         ) : null}
 
-        <main className="flex-1 border-[#e8eaec] bg-white p-4 md:mb-2 md:mr-2 md:rounded-bl-2xl md:rounded-br-2xl md:rounded-tr-2xl md:border md:p-6">
+        <main className={pathname?.startsWith("/admin") ? "flex-1 bg-[#141415]" : "flex-1 border-[#e8eaec] bg-white p-4 md:mb-2 md:mr-2 md:rounded-bl-2xl md:rounded-br-2xl md:rounded-tr-2xl md:border md:p-6"}>
           <div className="mx-auto w-full max-w-7xl">{children}</div>
         </main>
       </div>
