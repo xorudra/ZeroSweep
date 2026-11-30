@@ -255,8 +255,7 @@ verified before the next began:
 ## Deployment paths
 
 - **Demo (live now)** — the merged single-container deployment on Oracle
-  Cloud (the `render.yaml` blueprint remains in the repo for a Render-based
-  redeploy). See [Live deployment](#live-deployment).
+  Cloud. See [Live deployment](#live-deployment).
 - **Production** — `deploy/` carries the real topology: hardened multi-stage
   Dockerfiles, Compose profiles, Helm charts (with HPA / PDB / NetworkPolicy),
   backup & DR runbooks, and observability configs (Prometheus, Grafana,

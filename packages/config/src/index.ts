@@ -28,8 +28,8 @@ export const envSchema = z.object({
   // Peer service URLs for the platform status view (Admin Panel). The
   // defaults are the reference deployment's public URLs; a self-hosted
   // deployment overrides them with its own.
-  WORKER_SERVICE_URL: z.string().url().default("https://zerosweep-worker.onrender.com"),
-  WEB_APP_URL: z.string().url().default("https://zerosweep-web.onrender.com"),
+  WORKER_SERVICE_URL: z.string().url().default("https://zerosweep.dpdns.org/worker-health"),
+  WEB_APP_URL: z.string().url().default("https://zerosweep.dpdns.org"),
   API_PORT: z.coerce.number().int().positive().default(4000),
   JWT_SECRET: z.string().min(32).default("change-me-local-dev-secret-at-least-32-chars"),
   JWT_EXPIRES_IN: z.string().default("1h"),
