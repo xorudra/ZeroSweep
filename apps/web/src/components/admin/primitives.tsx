@@ -244,17 +244,23 @@ export function TableWrap({ children, label, minWidth = 640 }: { children: React
   const { end } = useScrollEdges(ref);
   // Stacked layout (admin.css, narrow frames): each cell shows its column's
   // header as a label. The headers live in the thead, so stamp them onto the
-  // cells by index after render; full-width (colSpan) cells keep no label.
+  // cells by column after render; full-width (colSpan) cells keep no label.
+  // A cell that spans columns uses up that many headers, so the column is
+  // counted by span, not by cell: after a note that spans four columns, the
+  // next cell belongs to the fifth header, not the second.
   useEffect(() => {
     const table = ref.current?.querySelector("table");
     if (!table) return;
     const heads = [...table.querySelectorAll("thead th")].map((th) => th.textContent?.trim() ?? "");
     table.querySelectorAll("tbody tr").forEach((tr) => {
-      [...tr.children].forEach((cell, i) => {
+      let col = 0;
+      [...tr.children].forEach((cell) => {
+        const at = col;
+        col += (cell as HTMLTableCellElement).colSpan || 1;
         if (cell.tagName !== "TD") return;
         const td = cell as HTMLTableCellElement;
-        if (td.colSpan > 1 || !heads[i]) td.removeAttribute("data-label");
-        else td.dataset.label = heads[i];
+        if (td.colSpan > 1 || !heads[at]) td.removeAttribute("data-label");
+        else td.dataset.label = heads[at];
         // A cell with nothing in it (an Actions cell with no action available)
         // would stack as a bare label; hide it in the stacked layout.
         const blank = (td.textContent ?? "").trim() === "" && !td.querySelector("button, a, input, select, textarea");
